@@ -1,0 +1,8 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Image resources used by themes. Ensure Build Action=Resource for image files under Resources/ -->
+    <BitmapImage x:Key="ToggleOffImg" UriSource="/DS4Windows;component/Resources/off.PNG" />
+    <BitmapImage x:Key="ToggleOnImg" UriSource="/DS4Windows;component/Resources/on.PNG" />
+
+</ResourceDictionary>

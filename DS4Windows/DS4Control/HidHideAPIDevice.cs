@@ -1,4 +1,4 @@
-﻿/*
+/*
 DS4Windows
 Copyright (C) 2023  Travis Nickles
 
@@ -19,302 +19,229 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
-using System.Runtime.InteropServices;
-using DS4Windows;
+using Nefarius.Drivers.HidHide;
 
 namespace DS4WinWPF.DS4Control
 {
-    class HidHideAPIDevice : IDisposable
+    /// <summary>
+    /// Thin adapter around the OFFICIAL Nefarius.Drivers.HidHide managed API
+    /// (HidHideControlService), which is maintained by the exact same author
+    /// as the HidHide driver itself.
+    ///
+    /// This replaces a hand-rolled implementation that talked to the driver
+    /// via raw DeviceIoControl calls with manually-defined IOCTL codes and
+    /// buffer layouts. That implementation had never been verified against
+    /// the driver's real, non-public wire format and it showed: "Enable
+    /// device hiding" silently failed to take effect even though the call
+    /// appeared to succeed, and there was no way to know which specific
+    /// IOCTL/struct/offset was wrong without the driver's actual source.
+    /// Using the official package eliminates that whole class of bugs - any
+    /// protocol detail is the package author's problem to keep correct, not
+    /// something guessed at here.
+    ///
+    /// Keeps the exact same public method names/signatures the rest of the
+    /// app (HidHideManagerViewModel) already calls, so nothing else needs to
+    /// change.
+    /// </summary>
+    public class HidHideAPIDevice : IDisposable
     {
-        private const uint IOCTL_GET_WHITELIST = 0x80016000;
-        private const uint IOCTL_SET_WHITELIST = 0x80016004;
-        private const uint IOCTL_GET_BLACKLIST = 0x80016008;
-        private const uint IOCTL_SET_BLACKLIST = 0x8001600C;
-        private const uint IOCTL_GET_ACTIVE = 0x80016010;
-        private const uint IOCTL_SET_ACTIVE = 0x80016014;
-        private const uint IOCTL_GET_WL_INVERT = 0x80016018;
-        private const uint IOCTL_SET_WL_INVERT = 0x8001601C;
-
-        private const string CONTROL_DEVICE_FILENAME = "\\\\.\\HidHide";
-
-        private SafeHandle hidHideHandle;
+        private readonly HidHideControlService service;
+        private bool opened;
 
         public HidHideAPIDevice()
         {
-            hidHideHandle = NativeMethods.CreateFile(CONTROL_DEVICE_FILENAME,
-                    NativeMethods.GENERIC_READ,
-                    NativeMethods.FILE_SHARE_READ | NativeMethods.FILE_SHARE_WRITE,
-                    IntPtr.Zero,
-                    NativeMethods.OpenExisting,
-                    NativeMethods.FILE_ATTRIBUTE_NORMAL, 0);
+            service = new HidHideControlService();
+        }
+
+        /// <summary>
+        /// True if the HidHide driver is installed and operational. The
+        /// official API opens/closes its own handle internally per-call
+        /// (it "will not block other configuration apps", per its own
+        /// documentation), so this just probes IsInstalled/IsOperational
+        /// rather than holding a persistent handle open the way the old
+        /// hand-rolled version did.
+        /// </summary>
+        public bool IsOpen()
+        {
+            try
+            {
+                opened = service.IsInstalled && service.IsOperational;
+                return opened;
+            }
+            catch (Exception)
+            {
+                opened = false;
+                return false;
+            }
         }
 
         public bool GetActiveState()
         {
-            bool result = false;
-
-            unsafe
+            try
             {
-                int bytesReturned = 0;
-                NativeMethods.DeviceIoControl(hidHideHandle.DangerousGetHandle(),
-                    HidHideAPIDevice.IOCTL_GET_ACTIVE,
-                    IntPtr.Zero,
-                    0,
-                    new IntPtr(&result),
-                    1,
-                    ref bytesReturned,
-                    IntPtr.Zero);
-
-                //int error = Marshal.GetLastWin32Error();
+                return service.IsActive;
             }
-
-            return result;
+            catch (Exception)
+            {
+                return false;
+            }
         }
 
         public bool SetActiveState(bool state)
         {
-            bool result = false;
-
-            unsafe
+            try
             {
-                int bytesReturned = 0;
-                NativeMethods.DeviceIoControl(hidHideHandle.DangerousGetHandle(),
-                    HidHideAPIDevice.IOCTL_SET_ACTIVE,
-                    new IntPtr(&state),
-                    1,
-                    IntPtr.Zero,
-                    0,
-                    ref bytesReturned,
-                    IntPtr.Zero);
-
-                //int error = Marshal.GetLastWin32Error();
+                service.IsActive = state;
+                return true;
             }
-
-            return result;
-        }
-
-        public List<string> GetBlacklist()
-        {
-            List<string> instances = new List<string>();
-
-            int bytesReturned = 0;
-            bool result = NativeMethods.DeviceIoControl(hidHideHandle.DangerousGetHandle(),
-                HidHideAPIDevice.IOCTL_GET_BLACKLIST,
-                IntPtr.Zero,
-                0,
-                IntPtr.Zero,
-                0,
-                ref bytesReturned,
-                IntPtr.Zero);
-
-            if (bytesReturned > 0)
+            catch (Exception)
             {
-                byte[] dataBuffer = new byte[bytesReturned];
-                int requiredBytes = bytesReturned;
-                bytesReturned = 0;
-
-                IntPtr buffer = Marshal.AllocHGlobal(requiredBytes);
-
-                result = NativeMethods.DeviceIoControl(hidHideHandle.DangerousGetHandle(),
-                    HidHideAPIDevice.IOCTL_GET_BLACKLIST,
-                    IntPtr.Zero,
-                    0,
-                    buffer,
-                    requiredBytes,
-                    ref bytesReturned,
-                    IntPtr.Zero);
-
-                //int error = Marshal.GetLastWin32Error();
-                Marshal.Copy(buffer, dataBuffer, 0, requiredBytes);
-                string tempstring = Encoding.Unicode.GetString(dataBuffer).TrimEnd(char.MinValue);
-                instances = tempstring.Split(char.MinValue).ToList();
-
-                Marshal.FreeHGlobal(buffer);
+                return false;
             }
-
-            return instances;
-        }
-
-        public bool SetBlacklist(List<string> instances)
-        {
-            bool result = false;
-            int bytesReturned = 0;
-            IntPtr inBuffer =
-                StringListToMultiSzPointer(instances, out int inBufferLength);
-
-            result = NativeMethods.DeviceIoControl(hidHideHandle.DangerousGetHandle(),
-                IOCTL_SET_BLACKLIST,
-                inBuffer,
-                inBufferLength,
-                IntPtr.Zero,
-                0,
-                ref bytesReturned,
-                IntPtr.Zero);
-
-            //int error = Marshal.GetLastWin32Error();
-            // Free buffer returned from StringListToMultiSzPointer
-            Marshal.FreeHGlobal(inBuffer);
-
-            return result;
-        }
-
-        public List<string> GetWhitelist()
-        {
-            List<string> instances = new List<string>();
-
-            int bytesReturned = 0;
-            bool result = NativeMethods.DeviceIoControl(hidHideHandle.DangerousGetHandle(),
-                IOCTL_GET_WHITELIST,
-                IntPtr.Zero,
-                0,
-                IntPtr.Zero,
-                0,
-                ref bytesReturned,
-                IntPtr.Zero);
-
-            if (bytesReturned > 0)
-            {
-                byte[] dataBuffer = new byte[bytesReturned];
-                int requiredBytes = bytesReturned;
-                bytesReturned = 0;
-
-                IntPtr buffer = Marshal.AllocHGlobal(requiredBytes);
-
-                result = NativeMethods.DeviceIoControl(hidHideHandle.DangerousGetHandle(),
-                    IOCTL_GET_WHITELIST,
-                    IntPtr.Zero,
-                    0,
-                    buffer,
-                    requiredBytes,
-                    ref bytesReturned,
-                    IntPtr.Zero);
-
-                //int error = Marshal.GetLastWin32Error();
-                Marshal.Copy(buffer, dataBuffer, 0, requiredBytes);
-                string tempstring = Encoding.Unicode.GetString(dataBuffer).TrimEnd(char.MinValue);
-                instances = tempstring.Split(char.MinValue).ToList();
-
-                Marshal.FreeHGlobal(buffer);
-            }
-
-            return instances;
-        }
-
-        public bool SetWhitelist(List<string> instances)
-        {
-            bool result = false;
-            int bytesReturned = 0;
-            IntPtr inBuffer =
-                StringListToMultiSzPointer(instances, out int inBufferLength);
-
-            result = NativeMethods.DeviceIoControl(hidHideHandle.DangerousGetHandle(),
-                IOCTL_SET_WHITELIST,
-                inBuffer,
-                inBufferLength,
-                IntPtr.Zero,
-                0,
-                ref bytesReturned,
-                IntPtr.Zero);
-
-            //int error = Marshal.GetLastWin32Error();
-            // Free buffer returned from StringListToMultiSzPointer
-            Marshal.FreeHGlobal(inBuffer);
-
-            return result;
         }
 
         public bool GetWhiteListInverseState()
         {
-            bool result = false;
-
-            unsafe
+            try
             {
-                int bytesReturned = 0;
-                NativeMethods.DeviceIoControl(hidHideHandle.DangerousGetHandle(),
-                    HidHideAPIDevice.IOCTL_GET_WL_INVERT,
-                    IntPtr.Zero,
-                    0,
-                    new IntPtr(&result),
-                    1,
-                    ref bytesReturned,
-                    IntPtr.Zero);
-
-                //int error = Marshal.GetLastWin32Error();
+                return service.IsAppListInverted;
             }
-
-            return result;
+            catch (Exception)
+            {
+                return false;
+            }
         }
 
         public bool SetWhitelistInverseState(bool state)
         {
-            bool result = false;
-
-            unsafe
+            try
             {
-                int bytesReturned = 0;
-                NativeMethods.DeviceIoControl(hidHideHandle.DangerousGetHandle(),
-                    HidHideAPIDevice.IOCTL_SET_WL_INVERT,
-                    new IntPtr(&state),
-                    1,
-                    IntPtr.Zero,
-                    0,
-                    ref bytesReturned,
-                    IntPtr.Zero);
-
-                //int error = Marshal.GetLastWin32Error();
+                service.IsAppListInverted = state;
+                return true;
             }
-
-            return result;
-        }
-
-        public bool IsOpen()
-        {
-            return hidHideHandle != null && (!hidHideHandle.IsClosed && !hidHideHandle.IsInvalid);
-        }
-
-        public void Close()
-        {
-            if (IsOpen())
+            catch (Exception)
             {
-                hidHideHandle.Close();
-                hidHideHandle.Dispose();
-                hidHideHandle = null;
+                return false;
+            }
+        }
+
+        public List<string> GetBlacklist()
+        {
+            try
+            {
+                return service.BlockedInstanceIds.ToList();
+            }
+            catch (Exception)
+            {
+                return new List<string>();
+            }
+        }
+
+        /// <summary>
+        /// Replaces the entire blocked-device list with the given set.
+        /// The official API only exposes single add/remove operations, so
+        /// this diffs against the driver's current list and applies the
+        /// minimal set of Add/Remove calls needed to match, rather than a
+        /// destructive clear-then-readd (which would momentarily un-hide
+        /// every device, including ones that aren't actually changing).
+        /// </summary>
+        public bool SetBlacklist(List<string> instanceIds)
+        {
+            try
+            {
+                var desired = new HashSet<string>(
+                    instanceIds ?? new List<string>(),
+                    StringComparer.OrdinalIgnoreCase);
+                var current = new HashSet<string>(
+                    service.BlockedInstanceIds,
+                    StringComparer.OrdinalIgnoreCase);
+
+                foreach (string id in current)
+                {
+                    if (!desired.Contains(id))
+                    {
+                        service.RemoveBlockedInstanceId(id);
+                    }
+                }
+
+                foreach (string id in desired)
+                {
+                    if (!current.Contains(id))
+                    {
+                        service.AddBlockedInstanceId(id);
+                    }
+                }
+
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        public List<string> GetWhitelist()
+        {
+            try
+            {
+                return service.ApplicationPaths.ToList();
+            }
+            catch (Exception)
+            {
+                return new List<string>();
+            }
+        }
+
+        /// <summary>
+        /// Replaces the entire whitelisted-application list with the given
+        /// set, diffing against the driver's current list the same way
+        /// SetBlacklist does.
+        /// </summary>
+        public bool SetWhitelist(List<string> paths)
+        {
+            try
+            {
+                var desired = new HashSet<string>(
+                    paths ?? new List<string>(),
+                    StringComparer.OrdinalIgnoreCase);
+                var current = new HashSet<string>(
+                    service.ApplicationPaths,
+                    StringComparer.OrdinalIgnoreCase);
+
+                foreach (string path in current)
+                {
+                    if (!desired.Contains(path))
+                    {
+                        service.RemoveApplicationPath(path);
+                    }
+                }
+
+                foreach (string path in desired)
+                {
+                    if (!current.Contains(path))
+                    {
+                        // throwIfInvalid: false - a path saved from a previous
+                        // session might point to an exe that's since been
+                        // moved/uninstalled; don't hard-fail the whole apply
+                        // over one stale whitelist entry.
+                        service.AddApplicationPath(path, throwIfInvalid: false);
+                    }
+                }
+
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
             }
         }
 
         public void Dispose()
         {
-            Close();
-        }
-
-        private IntPtr StringListToMultiSzPointer(List<string> strList,
-            out int length)
-        {
-            // Temporary byte list
-            IEnumerable<byte> multiSz = new List<byte>();
-
-            // Convert each string into wide multi-byte and add NULL-terminator in between
-            multiSz = strList.Aggregate(multiSz,
-                (current, entry) =>
-                {
-                    return current.Concat(Encoding.Unicode.GetBytes(entry))
-                                    .Concat(Encoding.Unicode.GetBytes(new[] { char.MinValue }));
-                });
-
-            // Add another NULL-terminator to signal end of list
-            multiSz = multiSz.Concat(Encoding.Unicode.GetBytes(new[] { char.MinValue }));
-
-            // Convert list to array
-            byte[] multiSzArray = multiSz.ToArray();
-
-            // Copy array content to allocated buffer
-            length = multiSzArray.Length;
-            IntPtr buffer = Marshal.AllocHGlobal(length);
-            Marshal.Copy(multiSzArray, 0, buffer, length);
-
-            // Return IntPtr to caller. Caller MUST free data when finished with it
-            return buffer;
+            // HidHideControlService doesn't implement IDisposable itself
+            // (it opens/closes its own handle per-call internally), but this
+            // class is used in `using` blocks throughout the rest of the app,
+            // so keep implementing IDisposable as a no-op for compatibility.
         }
     }
 }

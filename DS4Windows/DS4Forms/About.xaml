@@ -6,31 +6,12 @@
         xmlns:local="clr-namespace:DS4WinWPF.DS4Forms"
         xmlns:lex="http://wpflocalizeextension.codeplex.com"
         mc:Ignorable="d"
-        Title="{lex:LocExtension HotkeysAbout}" Height="450" Width="800"
+        Title="About" Height="450" Width="800"
         Style="{DynamicResource WindowStyle}">
     <DockPanel>
         <Label x:Name="headerLb" Content="" DockPanel.Dock="Top" HorizontalAlignment="Center" />
 
         <TabControl>
-            <TabItem Header="Hotkeys">
-                <TextBlock TextWrapping="Wrap" xml:space="preserve">Hide DS4 Controller: Hides the DS4's regular input (Dinput) from other programs, check if you are getting double input in games or R2 pauses games
-Click left side of touchpad: Left Touch
-Click right side of touchpad: Right Touch
-Click touchpad with 2 fingers: Multitouch
-Click upper part of touchpad: Upper Touch
-PS + Options or hold PS for 10 secs: Disconnect Controller (Only on Bluetooth)
-Touch Touchpad + PS: Turn off touchpad movement (clicking still works)
-Pad click on lower right: Right click (Best used when right side is used as a mouse button)
-Two fingers up/down on touchpad*: Scroll Up/Down
-Tap then hold touchpad*: Left mouse drag
-2 finger touchpad swipe left or right: Cycle through profiles
-Shift Modifer: Hold an action to use another set of controls
-When mapping keyboard and mouse:
-Toggle: The key will remain in a "held down" state until pressed again
-Macro: Assign multiple keys to one input
-Scan Code: Keys are interpreted differently. May be needed for certain games
-*If enabled</TextBlock>
-            </TabItem>
             <TabItem Header="License">
                 <TextBox TextWrapping="Wrap" xml:space="preserve" IsReadOnly="True" VerticalScrollBarVisibility="Visible">GNU GENERAL PUBLIC LICENSE
 Version 3, 29 June 2007
@@ -716,6 +697,7 @@ Public License instead of this License.  But first, please read
                             <TextBlock Margin="20,0,0,0"><Hyperlink x:Name="sourceLink" Click="SourceLink_Click" Foreground="{DynamicResource AccentColor}">Source</Hyperlink></TextBlock>
                             <TextBlock Margin="20,0,0,0"><Hyperlink x:Name="schmaldeoLink" Click="SchmaldeoLink_Click" Foreground="{DynamicResource AccentColor}">Schmaldeo</Hyperlink></TextBlock>
                             <TextBlock Margin="20,0,0,0"><Hyperlink Click="Ryochan7Link_Click" Foreground="{DynamicResource AccentColor}">Ryochan7</Hyperlink></TextBlock>
+                            <TextBlock Margin="20,0,0,0">Doughboy</TextBlock>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <TextBlock><Hyperlink x:Name="jays2KingsLink" Click="Jays2KingsLink_Click" Foreground="{DynamicResource AccentColor}">Jays2Kings</Hyperlink></TextBlock>
@@ -810,7 +792,7 @@ dondrakon - Ukranian
                                                 Use FakerInput driver to expose system-wide virtual keyboard, relative mouse, and absolute mouse.
                                                 Allows virtual KB+M events to be usable in some situations when SendInput fails.
                                                 Such situations are elevated process and games, UAC prompts, and anti-cheat systems that block SendInput events.
-                                                Use of FakerInput is necessary to allow DS4Windows to work with some games with anti-cheat protection
+                                                Use of FakerInput is necessary to allow Padora to work with some games with anti-cheat protection
                                                 like Valorant.
                                             </TextBlock.Text>
                                         </TextBlock>

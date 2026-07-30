@@ -381,6 +381,7 @@ namespace DS4WinWPF.DS4Forms
         {
             DS4Windows.DS4ControlSettings settings = macroActVM.PrepareSettings();
             RecordBoxWindow recordWin = new RecordBoxWindow(specialActVM.DeviceNum, settings);
+            recordWin.Owner = Application.Current.MainWindow;
             recordWin.Saved += (sender2, args) =>
             {
                 macroActVM.Macro.Clear();
@@ -461,6 +462,7 @@ namespace DS4WinWPF.DS4Forms
         {
             DS4Windows.DS4ControlSettings settings = multiActButtonVM.PrepareTapSettings();
             RecordBoxWindow recordWin = new RecordBoxWindow(specialActVM.DeviceNum, settings, false);
+            recordWin.Owner = Application.Current.MainWindow;
             recordWin.Saved += (sender2, args) =>
             {
                 multiActButtonVM.TapMacro.Clear();
@@ -475,6 +477,7 @@ namespace DS4WinWPF.DS4Forms
         {
             DS4Windows.DS4ControlSettings settings = multiActButtonVM.PrepareHoldSettings();
             RecordBoxWindow recordWin = new RecordBoxWindow(specialActVM.DeviceNum, settings, false);
+            recordWin.Owner = Application.Current.MainWindow;
             recordWin.Saved += (sender2, args) =>
             {
                 multiActButtonVM.HoldMacro.Clear();
@@ -489,6 +492,7 @@ namespace DS4WinWPF.DS4Forms
         {
             DS4Windows.DS4ControlSettings settings = multiActButtonVM.PrepareDoubleTapSettings();
             RecordBoxWindow recordWin = new RecordBoxWindow(specialActVM.DeviceNum, settings, false);
+            recordWin.Owner = Application.Current.MainWindow;
             recordWin.Saved += (sender2, args) =>
             {
                 multiActButtonVM.DoubleTapMacro.Clear();

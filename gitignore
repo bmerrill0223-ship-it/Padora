@@ -1,0 +1,43 @@
+# Visual Studio / .NET build output
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+
+# Visual Studio files
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Rider / JetBrains
+.idea/
+*.sln.iml
+
+# NuGet
+*.nupkg
+**/[Pp]ackages/*
+!**/[Pp]ackages/build/
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+# Inno Setup output (the actual PadoraSetup.exe goes to GitHub Releases,
+# not into the repo itself)
+Output/
+*.exe
+
+# Test results
+TestResults/
+[Tt]est[Rr]esult*/
+
+# OS junk files
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# Logs
+*.log

@@ -11,6 +11,12 @@ namespace DS4WinWPF.DS4Forms;
 
 public partial class LightbarMacroCreator : Window
 {
+
+        protected override void OnSourceInitialized(System.EventArgs e)
+        {
+            base.OnSourceInitialized(e);
+            TitleBarHelper.ApplyCurrentAppTheme(this);
+        }
     private OutBinding OutBinding { get; }
 
     public LightbarMacroCreator(OutBinding outBinding)

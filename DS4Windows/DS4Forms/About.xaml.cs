@@ -1,4 +1,4 @@
-﻿/*
+/*
 DS4Windows
 Copyright (C) 2023  Travis Nickles
 
@@ -26,12 +26,18 @@ namespace DS4WinWPF.DS4Forms
     /// </summary>
     public partial class About : Window
     {
+
+        protected override void OnSourceInitialized(System.EventArgs e)
+        {
+            base.OnSourceInitialized(e);
+            TitleBarHelper.ApplyCurrentAppTheme(this);
+        }
         public About()
         {
             InitializeComponent();
 
             // About window header branding
-            headerLb.Content = $"DS4Windows v{Global.exeversion} (Created by DS4-Windows.com Team)";
+            headerLb.Content = "Padora v1 (modified by Padora Team created by DS4-Windows.com Team)";
         }
 
 

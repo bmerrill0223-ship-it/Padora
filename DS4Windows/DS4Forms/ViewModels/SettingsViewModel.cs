@@ -37,13 +37,6 @@ namespace DS4WinWPF.DS4Forms.ViewModels
 {
     public class SettingsViewModel
     {
-        // Re-Enable Ex Mode
-        public bool HideDS4Controller
-        {
-            get => DS4Windows.Global.UseExclusiveMode;
-            set => DS4Windows.Global.UseExclusiveMode = value;
-        }
-
         public bool SwipeTouchSwitchProfile { get => DS4Windows.Global.SwipeProfiles;
             set => DS4Windows.Global.SwipeProfiles = value; }
 
@@ -169,6 +162,22 @@ namespace DS4WinWPF.DS4Forms.ViewModels
             }
         }
         public event EventHandler AppChoiceIndexChanged;
+
+        public int ThemeColorModeIndex
+        {
+            get => DS4Windows.Global.ThemeColorModeIndex;
+            set
+            {
+                int temp = DS4Windows.Global.ThemeColorModeIndex;
+                if (temp == value) return;
+                DS4Windows.Global.ThemeColorModeIndex = value;
+                ThemeColorModeIndexChanged?.Invoke(this, EventArgs.Empty);
+            }
+        }
+        public event EventHandler ThemeColorModeIndexChanged;
+
+        public System.Windows.Media.Brush ThemeColor =>
+            new System.Windows.Media.SolidColorBrush(DS4Windows.Global.ThemeColorMedia);
 
         public bool CheckForUpdates
         {

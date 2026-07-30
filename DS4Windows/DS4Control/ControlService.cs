@@ -2752,6 +2752,31 @@ namespace DS4Windows
 
                 }
 
+                // ── Precision Tuner ──────────────────────────────────────────
+                // Runs AFTER MapCustom so PT operates on the final mapped
+                // output state. Previously it ran before MapCustom, meaning:
+                //   • PT stick modifications got re-curved through MapCustom
+                //   • Button injections (Circle, L3, Cross, TouchButton…)
+                //     were processed as profile input and then erased when
+                //     cState = tempMapState replaced the state entirely.
+                // Lazy-init: ProfileEditor no longer needs to have opened for
+                // PT to work. A user who never touches the profile editor still
+                // gets their saved settings applied every tick.
+                if (Global.PrecisionTunerProcessors[ind] == null)
+                {
+                    Global.PrecisionTunerProcessors[ind] = new DS4WinWPF.DS4Forms.PrecisionTunerProcessor();
+                }
+                if (Global.PrecisionTunerSettingsArray[ind] == null)
+                {
+                    Global.PrecisionTunerSettingsArray[ind] =
+                        DS4WinWPF.DS4Forms.PrecisionTunerSettings.Load(ind)
+                        ?? new DS4WinWPF.DS4Forms.PrecisionTunerSettings();
+                }
+
+                Global.PrecisionTunerProcessors[ind].ProcessState(
+                    cState,
+                    Global.PrecisionTunerSettingsArray[ind]);
+
                 if (!useDInputOnly[ind])
                 {
                     // Perform this virtual trigger button check in post

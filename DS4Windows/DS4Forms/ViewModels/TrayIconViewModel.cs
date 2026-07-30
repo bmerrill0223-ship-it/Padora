@@ -29,10 +29,10 @@ namespace DS4WinWPF.DS4Forms.ViewModels
 {
     public class TrayIconViewModel
     {
-        private string tooltipText = "DS4Windows";
+        private string tooltipText = "Padora";
         private string iconSource;
-        public const string ballonTitle = "DS4Windows";
-        public static string trayTitle = $"DS4Windows v{Global.exeversion}";
+        public const string ballonTitle = "Padora";
+        public static string trayTitle = "Padora";
         private ContextMenu contextMenu;
         private MenuItem changeServiceItem;
         private MenuItem openItem;
@@ -146,6 +146,7 @@ namespace DS4WinWPF.DS4Forms.ViewModels
             _colLocker.EnterWriteLock();
             controllerList.Clear();
             _colLocker.ExitWriteLock();
+            RefreshTrayIcon();
         }
 
         private void UnhookEvents(object sender, EventArgs e)
@@ -165,6 +166,7 @@ namespace DS4WinWPF.DS4Forms.ViewModels
             _colLocker.EnterWriteLock();
             controllerList.Add(new ControllerHolder(device, index));
             _colLocker.ExitWriteLock();
+            RefreshTrayIcon();
         }
 
         private void ProfileListCol_CollectionChanged(object sender,
@@ -176,6 +178,7 @@ namespace DS4WinWPF.DS4Forms.ViewModels
         private void BuildControllerList(object sender, EventArgs e)
         {
             PopulateControllerList();
+            RefreshTrayIcon();
         }
 
         public void PopulateContextMenu()
@@ -396,6 +399,7 @@ namespace DS4WinWPF.DS4Forms.ViewModels
             }
 
             PopulateToolText();
+            RefreshTrayIcon();
         }
 
         private void HookEvents(object sender, EventArgs e)
@@ -416,7 +420,7 @@ namespace DS4WinWPF.DS4Forms.ViewModels
         {
             Application.Current.Dispatcher.BeginInvoke(() =>
             {
-                TooltipText = "DS4Windows";
+                TooltipText = "Padora";
             });
             //contextMenu.Items.Clear();
         }
@@ -440,21 +444,27 @@ namespace DS4WinWPF.DS4Forms.ViewModels
 
         private void UpdateTrayBattery(object sender, byte percentage)
         {
-            IconSource = percentage switch
+            RefreshTrayIcon();
+        }
+
+        /// <summary>
+        /// Sets the tray icon based on controller connection status: the
+        /// disconnected-controller icon when no controller is connected,
+        /// otherwise the normal static controller icon. No accent-color
+        /// tinting anymore - that never rendered reliably and has been
+        /// removed in favor of these two fixed icons.
+        /// </summary>
+        public void RefreshTrayIcon()
+        {
+            bool anyConnected;
+            using (ReadLocker locker = new ReadLocker(_colLocker))
             {
-                < 10 => $"{Global.RESOURCES_PREFIX}/0.ico",
-                >= 10 and < 20 => $"{Global.RESOURCES_PREFIX}/10.ico",
-                >= 20 and < 30 => $"{Global.RESOURCES_PREFIX}/20.ico",
-                >= 30 and < 40 => $"{Global.RESOURCES_PREFIX}/30.ico",
-                >= 40 and < 50 => $"{Global.RESOURCES_PREFIX}/40.ico",
-                >= 50 and < 60 => $"{Global.RESOURCES_PREFIX}/50.ico",
-                >= 60 and < 70 => $"{Global.RESOURCES_PREFIX}/60.ico",
-                >= 70 and < 80 => $"{Global.RESOURCES_PREFIX}/70.ico",
-                >= 80 and < 90 => $"{Global.RESOURCES_PREFIX}/80.ico",
-                >= 90 and < 100 => $"{Global.RESOURCES_PREFIX}/90.ico",
-                100 => $"{Global.RESOURCES_PREFIX}/100.ico",
-                _ => $"{Global.RESOURCES_PREFIX}/DS4W.ico"
-            };
+                anyConnected = controllerList.Count > 0;
+            }
+
+            IconSource = anyConnected
+                ? $"{Global.RESOURCES_PREFIX}/P0VW.ico"
+                : DS4Windows.Global.DisconnectedControllerIconPath;
         }
 
         private void ExitMenuItem_Click(object sender, System.Windows.RoutedEventArgs e)

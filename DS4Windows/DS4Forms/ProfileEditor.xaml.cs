@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -43,6 +43,15 @@ namespace DS4WinWPF.DS4Forms
         private MappingListViewModel mappingListVM;
         private ProfileEntity currentProfile;
         private SpecialActionsListViewModel specialActionsVM;
+        private PrecisionTunerSettings precisionTunerSettings = new PrecisionTunerSettings();
+
+        /// <summary>
+        /// Exposes the currently-loaded profile's settings VM so the main
+        /// window can open Remote Control against whichever profile is
+        /// actually loaded right now, without duplicating this editor's
+        /// own load/reload logic.
+        /// </summary>
+        public ProfileSettingsViewModel ProfileSettingsVM => profileSettingsVM;
 
         public event EventHandler Closed;
 
@@ -77,6 +86,7 @@ namespace DS4WinWPF.DS4Forms
 
         public ProfileEditor(int device)
         {
+            _ptLoading = true;
             InitializeComponent();
 
             deviceNum = device;
@@ -107,6 +117,26 @@ namespace DS4WinWPF.DS4Forms
             inputTimer = new NonFormTimer(100);
             inputTimer.Elapsed += InputDS4;
             SetupEvents();
+
+            // Register this profile's settings + a live processor with Global
+            // so ControlService can apply them each tick. Reuse whatever's
+            // already live for this slot (e.g. set earlier this session)
+            // rather than clobbering it with a blank object, and fall back
+            // to whatever was last saved to disk before defaulting.
+            if (deviceNum >= 0 && deviceNum < Global.TEST_PROFILE_ITEM_COUNT)
+            {
+                precisionTunerSettings = Global.PrecisionTunerSettingsArray[deviceNum]
+                    ?? PrecisionTunerSettings.Load(deviceNum)
+                    ?? precisionTunerSettings;
+
+                Global.PrecisionTunerSettingsArray[deviceNum] = precisionTunerSettings;
+                if (Global.PrecisionTunerProcessors[deviceNum] == null)
+                {
+                    Global.PrecisionTunerProcessors[deviceNum] = new PrecisionTunerProcessor();
+                }
+            }
+
+            InitPrecisionTunerSliders();
         }
 
         private void PopulateGyroActionsTriggersMenu()
@@ -772,6 +802,7 @@ namespace DS4WinWPF.DS4Forms
             {
                 currentProfile = null;
                 PresetOptionWindow presetWin = new PresetOptionWindow();
+                presetWin.Owner = Window.GetWindow(this);
                 presetWin.SetupData(deviceNum);
                 presetWin.ShowDialog();
                 if (presetWin.Result == MessageBoxResult.Cancel)
@@ -944,13 +975,10 @@ namespace DS4WinWPF.DS4Forms
         {
             if (hoverImages.TryGetValue(control, out ImageBrush tempBrush))
             {
-                picBoxHover.Source = tempBrush.ImageSource;
-                //picBoxHover.Width = tempBrush.ImageSource.Width * .8;
-                //picBoxHover.Height = tempBrush.ImageSource.Height * .8;
-                //control.Background = tempBrush;
-                //control.Background = new SolidColorBrush(Colors.Green);
-                //control.Width = tempBrush.ImageSource.Width;
-                //control.Height = tempBrush.ImageSource.Height;
+                if (picBoxHover.OpacityMask is ImageBrush hoverMask)
+                {
+                    hoverMask.ImageSource = tempBrush.ImageSource;
+                }
             }
 
             if (hoverLocations.TryGetValue(control, out HoverImageInfo tempInfo))
@@ -959,7 +987,6 @@ namespace DS4WinWPF.DS4Forms
                 Canvas.SetTop(picBoxHover, tempInfo.point.Y);
                 picBoxHover.Width = tempInfo.size.Width;
                 picBoxHover.Height = tempInfo.size.Height;
-                picBoxHover.Stretch = Stretch.Fill;
                 picBoxHover.Visibility = Visibility.Visible;
             }
 
@@ -1023,6 +1050,8 @@ namespace DS4WinWPF.DS4Forms
 
         private void SaveBtn_Click(object sender, RoutedEventArgs e)
         {
+            precisionTunerSettings?.Save(deviceNum);
+
             if (profileSettingsVM.UseDs3PitchRollSim)
             {
                 // change controller type to DS4 if the DS3 pitch and roll sim is on
@@ -1050,6 +1079,24 @@ namespace DS4WinWPF.DS4Forms
             {
                 Closed?.Invoke(this, EventArgs.Empty);
             }
+        }
+
+        private void ShareBtn_Click(object sender, RoutedEventArgs e)
+        {
+            var shareWindow = new ShareProfileWindow(deviceNum)
+            {
+                Owner = Window.GetWindow(this),
+            };
+            shareWindow.ShowDialog();
+        }
+
+        private void RemoteControlBtn_Click(object sender, RoutedEventArgs e)
+        {
+            var remoteWindow = new RemoteControlWindow(profileSettingsVM, ApplyFromExternal)
+            {
+                Owner = Window.GetWindow(this),
+            };
+            remoteWindow.ShowDialog();
         }
 
         private bool ApplyProfileStep(bool fullSave = true)
@@ -1114,12 +1161,256 @@ namespace DS4WinWPF.DS4Forms
             return result;
         }
 
-        private void KeepSizeBtn_Click(object sender, RoutedEventArgs e)
+        // ── Precision Tuner tab ───────────────────────────────────────────────
+
+        private bool _ptLoading = false;
+
+        // Precision Tuner used to only persist to disk when the profile
+        // editor's main Save button was clicked — every other change (toggling
+        // a feature, dragging a slider, picking a dropdown option) only ever
+        // updated the in-memory settings object. That meant closing the
+        // editor without hitting Save, or the app restarting, silently
+        // discarded anything changed in this tab. AutoSavePT() is called from
+        // every Precision Tuner control's change handler so changes persist
+        // immediately, the same way a person would expect a "live" settings
+        // panel to behave — no separate Apply/Save button needed for this tab.
+        //
+        // Debounced via a short delay timer rather than writing to disk on
+        // every single slider tick (which fires continuously while dragging)
+        // — this coalesces a drag gesture into one disk write after the user
+        // stops moving the slider, instead of hundreds of writes per second.
+        private System.Windows.Threading.DispatcherTimer _ptAutoSaveTimer;
+
+        private void AutoSavePT()
         {
-            keepsize = true;
-            ImageSourceConverter c = new ImageSourceConverter();
-            sizeImage.Source =
-                c.ConvertFromString($"{Global.ASSEMBLY_RESOURCE_PREFIX}component/Resources/checked.png") as ImageSource;
+            if (_ptLoading || precisionTunerSettings == null) return;
+
+            if (_ptAutoSaveTimer == null)
+            {
+                _ptAutoSaveTimer = new System.Windows.Threading.DispatcherTimer
+                {
+                    Interval = TimeSpan.FromMilliseconds(400)
+                };
+                _ptAutoSaveTimer.Tick += (s, e) =>
+                {
+                    _ptAutoSaveTimer.Stop();
+                    precisionTunerSettings?.Save(deviceNum);
+                };
+            }
+
+            _ptAutoSaveTimer.Stop();
+            _ptAutoSaveTimer.Start();
+        }
+
+        private void InitPrecisionTunerSliders()
+        {
+            if (precisionTunerSettings == null) return;
+            _ptLoading = true;
+
+            hairTriggerEnabledChk.IsChecked        = precisionTunerSettings.HairTriggerEnabled;
+
+            rsShakeEnabledChk.IsChecked      = precisionTunerSettings.RSShakeEnabled;
+            lsShakeEnabledChk.IsChecked      = precisionTunerSettings.LSShakeEnabled;
+            hipfireEnabledChk.IsChecked      = precisionTunerSettings.HipfireEnabled;
+            padoraV1EnabledChk.IsChecked     = precisionTunerSettings.PadoraV1Enabled;
+            recoilEnabledChk.IsChecked       = precisionTunerSettings.RecoilEnabled;
+            slideCancelEnabledChk.IsChecked  = precisionTunerSettings.SlideCancelEnabled;
+            autoSprintEnabledChk.IsChecked   = precisionTunerSettings.AutoSprintEnabled;
+            rapidFireEnabledChk.IsChecked    = precisionTunerSettings.RapidFireEnabled;
+            bunnyHopEnabledChk.IsChecked     = precisionTunerSettings.BunnyHopEnabled;
+            breathEnabledChk.IsChecked       = precisionTunerSettings.BreathEnabled;
+            yyEnabledChk.IsChecked           = precisionTunerSettings.YYEnabled;
+            adsTriggerCombo.SelectedIndex           = precisionTunerSettings.ADSTriggerButton;
+            fireTriggerCombo.SelectedIndex          = precisionTunerSettings.FireTriggerButton;
+            hairTriggerThresholdSlider.Value        = precisionTunerSettings.HairTriggerThreshold;
+
+            rsShakeActivationCombo.SelectedIndex    = precisionTunerSettings.RSShakeActivation;
+            rsShakePatternCombo.SelectedIndex       = precisionTunerSettings.RSShakePattern;
+            rsShakeRadiusSlider.Value               = precisionTunerSettings.RSShakeRadius;
+            rsShakeStrengthSlider.Value             = precisionTunerSettings.RSShakeStrength;
+            rsShakeSpeedSlider.Value                = precisionTunerSettings.RSShakeSpeed;
+
+            lsShakeActivationCombo.SelectedIndex    = precisionTunerSettings.LSShakeActivation;
+            lsShakePatternCombo.SelectedIndex       = precisionTunerSettings.LSShakePattern;
+            lsShakeRadiusSlider.Value               = precisionTunerSettings.LSShakeRadius;
+            lsShakeStrengthSlider.Value             = precisionTunerSettings.LSShakeStrength;
+            lsShakeSpeedSlider.Value                = precisionTunerSettings.LSShakeSpeed;
+
+            hipfirePatternCombo.SelectedIndex       = precisionTunerSettings.HipfirePattern;
+            hipfireStrengthSlider.Value             = precisionTunerSettings.HipfireStrength;
+            hipfireSpeedSlider.Value                = precisionTunerSettings.HipfireSpeed;
+
+            padoraV1ActivationCombo.SelectedIndex   = precisionTunerSettings.PadoraV1Activation;
+            aimAssistMultiplierSlider.Value         = precisionTunerSettings.AimAssistMultiplier;
+            aimAssistSmoothnessSlider.Value         = precisionTunerSettings.AimAssistSmoothness;
+            stickyAimStrengthSlider.Value           = precisionTunerSettings.StickyAimStrength;
+
+
+            recoilActivationCombo.SelectedIndex     = precisionTunerSettings.RecoilActivation;
+            verticalRecoilSlider.Value              = precisionTunerSettings.VerticalRecoil;
+            horizontalRecoilSlider.Value            = precisionTunerSettings.HorizontalRecoil;
+
+            slideCancelButtonCombo.SelectedIndex    = precisionTunerSettings.SlideCancelButton;
+            slideCancelDelaySlider.Value            = precisionTunerSettings.SlideCancelDelay;
+
+            sprintDelaySlider.Value                 = precisionTunerSettings.SprintDelay;
+            sprintDirectionCombo.SelectedIndex      = precisionTunerSettings.SprintDirection;
+
+            rapidFireActivationCombo.SelectedIndex  = precisionTunerSettings.RapidFireActivation;
+            rapidFireDelaySlider.Value              = precisionTunerSettings.RapidFireDelay;
+
+            bunnyHopActivationCombo.SelectedIndex   = precisionTunerSettings.BunnyHopActivation;
+            bunnyHopDelaySlider.Value               = precisionTunerSettings.BunnyHopDelay;
+
+
+            breathDelaySlider.Value                 = precisionTunerSettings.BreathDelay;
+            breathDurationSlider.Value              = precisionTunerSettings.BreathDuration;
+
+            yyButtonCombo.SelectedIndex             = precisionTunerSettings.YYButton;
+            yyDelaySlider.Value                     = precisionTunerSettings.YYDelayMs;
+
+            RefreshPrecisionTunerLabels();
+            _ptLoading = false;
+        }
+
+        private void RefreshPrecisionTunerLabels()
+        {
+            hairTriggerThresholdVal.Text  = precisionTunerSettings.HairTriggerThreshold.ToString();
+            rsShakeRadiusVal.Text         = precisionTunerSettings.RSShakeRadius.ToString();
+            rsShakeStrengthVal.Text       = precisionTunerSettings.RSShakeStrength.ToString("F1");
+            rsShakeSpeedVal.Text          = precisionTunerSettings.RSShakeSpeed.ToString();
+            lsShakeRadiusVal.Text         = precisionTunerSettings.LSShakeRadius.ToString();
+            lsShakeStrengthVal.Text       = precisionTunerSettings.LSShakeStrength.ToString("F1");
+            lsShakeSpeedVal.Text          = precisionTunerSettings.LSShakeSpeed.ToString();
+            hipfireStrengthVal.Text       = precisionTunerSettings.HipfireStrength.ToString("F1");
+            hipfireSpeedVal.Text          = precisionTunerSettings.HipfireSpeed.ToString("F1");
+            aimAssistMultiplierVal.Text   = precisionTunerSettings.AimAssistMultiplier.ToString("F1");
+            aimAssistSmoothnessVal.Text   = precisionTunerSettings.AimAssistSmoothness.ToString("F2");
+            stickyAimStrengthVal.Text     = precisionTunerSettings.StickyAimStrength.ToString("F1");
+            verticalRecoilVal.Text        = precisionTunerSettings.VerticalRecoil.ToString("F0");
+            horizontalRecoilVal.Text      = precisionTunerSettings.HorizontalRecoil.ToString("F0");
+            slideCancelDelayVal.Text      = precisionTunerSettings.SlideCancelDelay.ToString("F2");
+            sprintDelayVal.Text           = precisionTunerSettings.SprintDelay.ToString();
+            rapidFireDelayVal.Text        = precisionTunerSettings.RapidFireDelay.ToString();
+            bunnyHopDelayVal.Text         = precisionTunerSettings.BunnyHopDelay.ToString();
+            breathDelayVal.Text           = precisionTunerSettings.BreathDelay.ToString();
+            breathDurationVal.Text        = precisionTunerSettings.BreathDuration.ToString();
+            yyDelayVal.Text               = precisionTunerSettings.YYDelayMs.ToString();
+        }
+
+        private void AdsTrigger_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        { if (_ptLoading) return; precisionTunerSettings.ADSTriggerButton = adsTriggerCombo.SelectedIndex; AutoSavePT(); }
+        private void FireTrigger_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        { if (_ptLoading) return; precisionTunerSettings.FireTriggerButton = fireTriggerCombo.SelectedIndex; AutoSavePT(); }
+        private void HairTriggerEnabled_Changed(object sender, RoutedEventArgs e)
+        { if (_ptLoading) return; precisionTunerSettings.HairTriggerEnabled = hairTriggerEnabledChk.IsChecked == true; AutoSavePT(); }
+        private void HairTriggerThreshold_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        { if (_ptLoading) return; precisionTunerSettings.HairTriggerThreshold = (int)e.NewValue; hairTriggerThresholdVal.Text = precisionTunerSettings.HairTriggerThreshold.ToString(); AutoSavePT(); }
+
+        private void RSShakeActivation_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        { if (_ptLoading) return; precisionTunerSettings.RSShakeActivation = rsShakeActivationCombo.SelectedIndex; AutoSavePT(); }
+        private void RSShakePattern_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        { if (_ptLoading) return; precisionTunerSettings.RSShakePattern = rsShakePatternCombo.SelectedIndex; AutoSavePT(); }
+        private void RSShakeRadius_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        { if (_ptLoading) return; precisionTunerSettings.RSShakeRadius = (int)e.NewValue; rsShakeRadiusVal.Text = precisionTunerSettings.RSShakeRadius.ToString(); AutoSavePT(); }
+        private void RSShakeStrength_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        { if (_ptLoading) return; precisionTunerSettings.RSShakeStrength = Math.Round(e.NewValue, 1); rsShakeStrengthVal.Text = precisionTunerSettings.RSShakeStrength.ToString("F1"); AutoSavePT(); }
+        private void RSShakeSpeed_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        { if (_ptLoading) return; precisionTunerSettings.RSShakeSpeed = (int)e.NewValue; rsShakeSpeedVal.Text = precisionTunerSettings.RSShakeSpeed.ToString(); AutoSavePT(); }
+
+        private void LSShakeActivation_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        { if (_ptLoading) return; precisionTunerSettings.LSShakeActivation = lsShakeActivationCombo.SelectedIndex; AutoSavePT(); }
+        private void LSShakePattern_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        { if (_ptLoading) return; precisionTunerSettings.LSShakePattern = lsShakePatternCombo.SelectedIndex; AutoSavePT(); }
+        private void LSShakeRadius_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        { if (_ptLoading) return; precisionTunerSettings.LSShakeRadius = (int)e.NewValue; lsShakeRadiusVal.Text = precisionTunerSettings.LSShakeRadius.ToString(); AutoSavePT(); }
+        private void LSShakeStrength_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        { if (_ptLoading) return; precisionTunerSettings.LSShakeStrength = Math.Round(e.NewValue, 1); lsShakeStrengthVal.Text = precisionTunerSettings.LSShakeStrength.ToString("F1"); AutoSavePT(); }
+        private void LSShakeSpeed_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        { if (_ptLoading) return; precisionTunerSettings.LSShakeSpeed = (int)e.NewValue; lsShakeSpeedVal.Text = precisionTunerSettings.LSShakeSpeed.ToString(); AutoSavePT(); }
+
+        private void HipfirePattern_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        { if (_ptLoading) return; precisionTunerSettings.HipfirePattern = hipfirePatternCombo.SelectedIndex; AutoSavePT(); }
+        private void HipfireStrength_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        { if (_ptLoading) return; precisionTunerSettings.HipfireStrength = Math.Round(e.NewValue * 2) / 2.0; hipfireStrengthVal.Text = precisionTunerSettings.HipfireStrength.ToString("F1"); AutoSavePT(); }
+        private void HipfireSpeed_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        { if (_ptLoading) return; precisionTunerSettings.HipfireSpeed = Math.Round(e.NewValue * 2) / 2.0; hipfireSpeedVal.Text = precisionTunerSettings.HipfireSpeed.ToString("F1"); AutoSavePT(); }
+
+        private void PadoraV1Activation_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        { if (_ptLoading) return; precisionTunerSettings.PadoraV1Activation = padoraV1ActivationCombo.SelectedIndex; AutoSavePT(); }
+        private void AimAssistMultiplier_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        { if (_ptLoading) return; precisionTunerSettings.AimAssistMultiplier = Math.Round(e.NewValue, 1); aimAssistMultiplierVal.Text = precisionTunerSettings.AimAssistMultiplier.ToString("F1"); AutoSavePT(); }
+        private void AimAssistSmoothness_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        { if (_ptLoading) return; precisionTunerSettings.AimAssistSmoothness = Math.Round(e.NewValue, 2); aimAssistSmoothnessVal.Text = precisionTunerSettings.AimAssistSmoothness.ToString("F2"); AutoSavePT(); }
+        private void StickyAimStrength_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        { if (_ptLoading) return; precisionTunerSettings.StickyAimStrength = Math.Round(e.NewValue, 1); stickyAimStrengthVal.Text = precisionTunerSettings.StickyAimStrength.ToString("F1"); AutoSavePT(); }
+
+
+        private void RecoilActivation_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        { if (_ptLoading) return; precisionTunerSettings.RecoilActivation = recoilActivationCombo.SelectedIndex; AutoSavePT(); }
+        private void VerticalRecoil_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        { if (_ptLoading) return; precisionTunerSettings.VerticalRecoil = Math.Round(e.NewValue); verticalRecoilVal.Text = precisionTunerSettings.VerticalRecoil.ToString("F0"); AutoSavePT(); }
+        private void HorizontalRecoil_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        { if (_ptLoading) return; precisionTunerSettings.HorizontalRecoil = Math.Round(e.NewValue); horizontalRecoilVal.Text = precisionTunerSettings.HorizontalRecoil.ToString("F0"); AutoSavePT(); }
+
+        private void SlideCancelButton_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        { if (_ptLoading) return; precisionTunerSettings.SlideCancelButton = slideCancelButtonCombo.SelectedIndex; AutoSavePT(); }
+        private void SlideCancelDelay_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        { if (_ptLoading) return; precisionTunerSettings.SlideCancelDelay = Math.Round(e.NewValue, 2); slideCancelDelayVal.Text = precisionTunerSettings.SlideCancelDelay.ToString("F2"); AutoSavePT(); }
+
+        private void SprintDelay_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        { if (_ptLoading) return; precisionTunerSettings.SprintDelay = (int)e.NewValue; sprintDelayVal.Text = precisionTunerSettings.SprintDelay.ToString(); AutoSavePT(); }
+        private void SprintDirection_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        { if (_ptLoading) return; precisionTunerSettings.SprintDirection = sprintDirectionCombo.SelectedIndex; AutoSavePT(); }
+
+        private void RapidFireActivation_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        { if (_ptLoading) return; precisionTunerSettings.RapidFireActivation = rapidFireActivationCombo.SelectedIndex; AutoSavePT(); }
+        private void RapidFireDelay_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        { if (_ptLoading) return; precisionTunerSettings.RapidFireDelay = (int)e.NewValue; rapidFireDelayVal.Text = precisionTunerSettings.RapidFireDelay.ToString(); AutoSavePT(); }
+
+        private void BunnyHopActivation_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        { if (_ptLoading) return; precisionTunerSettings.BunnyHopActivation = bunnyHopActivationCombo.SelectedIndex; AutoSavePT(); }
+        private void BunnyHopDelay_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        { if (_ptLoading) return; precisionTunerSettings.BunnyHopDelay = (int)e.NewValue; bunnyHopDelayVal.Text = precisionTunerSettings.BunnyHopDelay.ToString(); AutoSavePT(); }
+
+
+        private void BreathDelay_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        { if (_ptLoading) return; precisionTunerSettings.BreathDelay = (int)e.NewValue; breathDelayVal.Text = precisionTunerSettings.BreathDelay.ToString(); AutoSavePT(); }
+        private void BreathDuration_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        { if (_ptLoading) return; precisionTunerSettings.BreathDuration = (int)e.NewValue; breathDurationVal.Text = precisionTunerSettings.BreathDuration.ToString(); AutoSavePT(); }
+
+        private void YYButton_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        { if (_ptLoading) return; precisionTunerSettings.YYButton = yyButtonCombo.SelectedIndex; AutoSavePT(); }
+        private void YYDelay_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        { if (_ptLoading) return; precisionTunerSettings.YYDelayMs = (int)e.NewValue; yyDelayVal.Text = precisionTunerSettings.YYDelayMs.ToString(); AutoSavePT(); }
+
+        private void RSShakeEnabled_Changed(object sender, RoutedEventArgs e)
+        { if (_ptLoading) return; precisionTunerSettings.RSShakeEnabled = rsShakeEnabledChk.IsChecked == true; AutoSavePT(); }
+        private void LSShakeEnabled_Changed(object sender, RoutedEventArgs e)
+        { if (_ptLoading) return; precisionTunerSettings.LSShakeEnabled = lsShakeEnabledChk.IsChecked == true; AutoSavePT(); }
+        private void HipfireEnabled_Changed(object sender, RoutedEventArgs e)
+        { if (_ptLoading) return; precisionTunerSettings.HipfireEnabled = hipfireEnabledChk.IsChecked == true; AutoSavePT(); }
+        private void PadoraV1Enabled_Changed(object sender, RoutedEventArgs e)
+        { if (_ptLoading) return; precisionTunerSettings.PadoraV1Enabled = padoraV1EnabledChk.IsChecked == true; AutoSavePT(); }
+        private void RecoilEnabled_Changed(object sender, RoutedEventArgs e)
+        { if (_ptLoading) return; precisionTunerSettings.RecoilEnabled = recoilEnabledChk.IsChecked == true; AutoSavePT(); }
+        private void SlideCancelEnabled_Changed(object sender, RoutedEventArgs e)
+        { if (_ptLoading) return; precisionTunerSettings.SlideCancelEnabled = slideCancelEnabledChk.IsChecked == true; AutoSavePT(); }
+        private void AutoSprintEnabled_Changed(object sender, RoutedEventArgs e)
+        { if (_ptLoading) return; precisionTunerSettings.AutoSprintEnabled = autoSprintEnabledChk.IsChecked == true; AutoSavePT(); }
+        private void RapidFireEnabled_Changed(object sender, RoutedEventArgs e)
+        { if (_ptLoading) return; precisionTunerSettings.RapidFireEnabled = rapidFireEnabledChk.IsChecked == true; AutoSavePT(); }
+        private void BunnyHopEnabled_Changed(object sender, RoutedEventArgs e)
+        { if (_ptLoading) return; precisionTunerSettings.BunnyHopEnabled = bunnyHopEnabledChk.IsChecked == true; AutoSavePT(); }
+        private void BreathEnabled_Changed(object sender, RoutedEventArgs e)
+        { if (_ptLoading) return; precisionTunerSettings.BreathEnabled = breathEnabledChk.IsChecked == true; AutoSavePT(); }
+        private void YYEnabled_Changed(object sender, RoutedEventArgs e)
+        { if (_ptLoading) return; precisionTunerSettings.YYEnabled = yyEnabledChk.IsChecked == true; AutoSavePT(); }
+
+        private void PtResetBtn_Click(object sender, RoutedEventArgs e)
+        {
+            precisionTunerSettings.ResetToDefaults();
+            InitPrecisionTunerSliders();
         }
 
         public void Close()
@@ -1640,6 +1931,7 @@ namespace DS4WinWPF.DS4Forms
         }
         private void ProfileEditor_Closed(object sender, EventArgs e)
         {
+            precisionTunerSettings?.Save(deviceNum);
             profileSettingsVM.UseControllerReadout = false;
             inputTimer.Stop();
             conReadingsUserCon.EnableControl(false);
@@ -1755,6 +2047,7 @@ namespace DS4WinWPF.DS4Forms
             sidebarTabControl.SelectedIndex = 0;
 
             PresetOptionWindow presetWin = new PresetOptionWindow();
+            presetWin.Owner = Window.GetWindow(this);
             presetWin.SetupData(deviceNum);
             presetWin.ToPresetsScreen();
             presetWin.DelayPresetApply = true;
@@ -1768,8 +2061,21 @@ namespace DS4WinWPF.DS4Forms
             }
         }
 
+        /// <summary>
+        /// Same effect as clicking the Apply button on this editor - used by
+        /// the Remote Control window's phone-side "Apply" button so mobile
+        /// LS/RS/etc. changes actually get saved/pushed live instead of only
+        /// living in the in-memory VM until someone touches the PC app.
+        /// </summary>
+        public void ApplyFromExternal()
+        {
+            precisionTunerSettings?.Save(deviceNum);
+            ApplyProfileStep();
+        }
+
         private void ApplyBtn_Click(object sender, RoutedEventArgs e)
         {
+            precisionTunerSettings?.Save(deviceNum);
             ApplyProfileStep();
         }
 
@@ -1914,7 +2220,14 @@ namespace DS4WinWPF.DS4Forms
     public class ResourcePaths
     {
         public string SizePNG { get => $"{Global.RESOURCES_PREFIX}/size.png"; }
-        public string DS4ConfigPNG { get => $"{Global.RESOURCES_PREFIX}/DS4 Config.png"; }
+        public string OnPNG   { get => $"{Global.RESOURCES_PREFIX}/on.png"; }
+        public string OffPNG  { get => $"{Global.RESOURCES_PREFIX}/off.png"; }
+        public string DS4ConfigPNG
+        {
+            get => Global.UseCurrentTheme == AppThemeChoice.Dark
+                ? $"{Global.RESOURCES_PREFIX}/DS4 Config_white.png"
+                : $"{Global.RESOURCES_PREFIX}/DS4 Config.png";
+        }
         public string DS4LightbarPNG { get => $"{Global.RESOURCES_PREFIX}/DS4 lightbar.png"; }
         public string DS4ConfigRSPNG { get => $"{Global.RESOURCES_PREFIX}/DS4-Config_RS.png"; }
         public string RainbowPNG { get => $"{Global.RESOURCES_PREFIX}/rainbow.png"; }

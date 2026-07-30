@@ -90,8 +90,26 @@ namespace DS4WinWPF.DS4Forms
         {
             macroListBox.SelectionChanged += MacroListBox_SelectionChanged;
             recordBoxVM.MacroSteps.CollectionChanged += MacroSteps_CollectionChanged;
+            recordBoxVM.StickMovementBlocked += RecordBoxVM_StickMovementBlocked;
             Save += RecordBox_Save;
             Cancel += RecordBox_Cancel;
+        }
+
+        private void RecordBoxVM_StickMovementBlocked(object sender, EventArgs e)
+        {
+            // ProcessDS4Tick runs off a background timer thread, so marshal the
+            // dialog onto the UI thread.
+            Dispatcher.Invoke(() =>
+            {
+                System.Windows.MessageBox.Show(
+                    "Recording macros from stick movement has been disabled. This " +
+                    "functionality was removed due to repeated misuse, such as recoil " +
+                    "macros, aim boosting, and similar exploits. Stick input will not " +
+                    "be added to this macro.",
+                    "Stick Macros Disabled",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            });
         }
 
         private void RecordBox_Cancel(object sender, EventArgs e)

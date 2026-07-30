@@ -1,4 +1,4 @@
-﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:xctk="http://schemas.xceed.com/wpf/xaml/toolkit"
                     xmlns:local="clr-namespace:DS4WinWPF.DS4Forms.Themes" xmlns:system="clr-namespace:System;assembly=mscorlib"
@@ -9,8 +9,24 @@
     <SolidColorBrush x:Key="BackgroundColor" Color="#FF202020" />
     <SolidColorBrush x:Key="BorderColor" Color="#FF3F3F46" />
     <SolidColorBrush x:Key="ForegroundColor" Color="White" />
-    <SolidColorBrush x:Key="SecondaryColor" Color="#FF2d5a8c" />
-    <SolidColorBrush x:Key="AccentColor" Color="#FF007ACC" />
+    <!-- Fallback only: App.ApplyThemeColor() overwrites this at runtime with a
+         lighter tint of whichever accent preset (Default/Red/Pink/Green) is
+         active, used for row hover/adjacent highlighting in dark theme. This
+         static value (a lighter tint of the default purple accent) only shows
+         if that hasn't run yet. -->
+    <SolidColorBrush x:Key="SecondaryColor" Color="#FFA08DF8" />
+    <SolidColorBrush x:Key="AccentColor" Color="#FF4803FF" />
+
+    <!-- ToggleOnImg / ToggleOffImg: direct pack URIs to the actual on.png/
+         off.png files under Resources\, matching the standard WPF pattern
+         used everywhere else in this file. These are declared as <Content>
+         with CopyToOutputDirectory in the .csproj (not <Resource>), so a
+         pack://application:,,, URI still resolves correctly against the
+         copied-to-output-folder files - no runtime file-loading code is
+         needed, and nothing here depends on any C# running successfully
+         before the toggle switches can render. -->
+    <BitmapImage x:Key="ToggleOffImg" UriSource="pack://application:,,,/Resources/off.png"/>
+    <BitmapImage x:Key="ToggleOnImg"  UriSource="pack://application:,,,/Resources/on.png"/>
 
     <system:String x:Key="KeyImageImg">key-solid_white.png</system:String>
     <system:String x:Key="CancelImg">cancel_white.png</system:String>
@@ -93,31 +109,65 @@
     <!-- Button Style -->
     <Style x:Key="ButtonStyle" TargetType="{x:Type Button}">
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-        <Setter Property="Background" Value="{StaticResource BackgroundColor}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource BorderColor}"/>
-        <Setter Property="Foreground" Value="{StaticResource ForegroundColor}"/>
-        <Setter Property="Padding" Value="1"/>
+        <Setter Property="Background" Value="{DynamicResource AccentColor}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentColor}"/>
+        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Padding" Value="10,4"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type Button}">
-                    <Border x:Name="border" Background="{TemplateBinding Background}" BorderThickness="{TemplateBinding BorderThickness}" BorderBrush="{TemplateBinding BorderBrush}" SnapsToDevicePixels="true">
-                        <ContentPresenter x:Name="contentPresenter" Focusable="False" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" Margin="{TemplateBinding Padding}" RecognizesAccessKey="True" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
-                    </Border>
+                    <Grid>
+                        <Border x:Name="border"
+                                Background="{TemplateBinding Background}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                CornerRadius="6"
+                                SnapsToDevicePixels="true">
+                            <Border.Effect>
+                                <DropShadowEffect Color="Black" Direction="270"
+                                                   ShadowDepth="1.5" BlurRadius="4" Opacity="0.25"/>
+                            </Border.Effect>
+                            <!-- Subtle top-highlight overlay for depth, purely vector -->
+                            <Border CornerRadius="6" SnapsToDevicePixels="true">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                        <GradientStop Color="#22FFFFFF" Offset="0"/>
+                                        <GradientStop Color="#00FFFFFF" Offset="0.6"/>
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                            </Border>
+                        </Border>
+                        <ContentPresenter x:Name="contentPresenter" Focusable="False" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" Margin="{TemplateBinding Padding}" RecognizesAccessKey="True" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+                            <ContentPresenter.Resources>
+                                <!-- Overrides the app-wide implicit TextBlock style (App.xaml) for the
+                                     auto-generated TextBlock that wraps a plain string Content value.
+                                     Nearest resource wins, so this binds it back to the Button's own
+                                     Foreground instead of the theme's fixed foreground color. -->
+                                <Style TargetType="{x:Type TextBlock}">
+                                    <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"/>
+                                </Style>
+                            </ContentPresenter.Resources>
+                        </ContentPresenter>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsDefaulted" Value="true">
-                            <Setter Property="BorderBrush" TargetName="border" Value="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"/>
+                            <Setter Property="BorderBrush" TargetName="border" Value="{DynamicResource AccentColor}"/>
                         </Trigger>
                         <Trigger Property="IsMouseOver" Value="true">
-                            <Setter Property="Background" TargetName="border" Value="{StaticResource SecondaryColor}"/>
-                            <Setter Property="BorderBrush" TargetName="border" Value="{StaticResource AccentColor}"/>
+                            <Setter Property="Opacity" TargetName="border" Value="0.88"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="true">
-                            <Setter Property="Background" TargetName="border" Value="{StaticResource AccentColor}"/>
-                            <Setter Property="BorderBrush" TargetName="border" Value="{StaticResource SecondaryColor}"/>
+                            <Setter Property="Opacity" TargetName="border" Value="0.78"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="false">
+                            <Setter Property="Background" TargetName="border" Value="{StaticResource BorderColor}"/>
                             <Setter Property="BorderBrush" TargetName="border" Value="{StaticResource BorderColor}"/>
                             <Setter Property="TextElement.Foreground" TargetName="contentPresenter" Value="DimGray"/>
+                            <Setter Property="Effect" TargetName="border" Value="{x:Null}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -128,7 +178,10 @@
     <!-- Repeat Button Style -->
     <Style x:Key="RepeatButtonStyle" TargetType="{x:Type RepeatButton}">
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-        <Setter Property="Background" Value="{StaticResource BackgroundColor}"/>
+        <!-- Transparent at rest so the up/down buttons don't paint a square
+             background block that pokes past the spinner's rounded outer
+             corners; hover/press states below still show a solid color. -->
+        <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderBrush" Value="{StaticResource BorderColor}"/>
         <Setter Property="Foreground" Value="{StaticResource ForegroundColor}"/>
         <Setter Property="Padding" Value="1"/>
@@ -140,15 +193,18 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="true">
-                            <Setter Property="Background" TargetName="border" Value="{StaticResource SecondaryColor}"/>
-                            <Setter Property="BorderBrush" TargetName="border" Value="{StaticResource AccentColor}"/>
+                            <Setter Property="Background" TargetName="border" Value="{DynamicResource SecondaryColor}"/>
+                            <Setter Property="BorderBrush" TargetName="border" Value="{DynamicResource AccentColor}"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="true">
-                            <Setter Property="Background" TargetName="border" Value="{StaticResource AccentColor}"/>
-                            <Setter Property="BorderBrush" TargetName="border" Value="{StaticResource SecondaryColor}"/>
+                            <Setter Property="Background" TargetName="border" Value="{DynamicResource AccentColor}"/>
+                            <Setter Property="BorderBrush" TargetName="border" Value="{DynamicResource SecondaryColor}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="false">
-                            <Setter Property="Background" TargetName="border" Value="DimGray"/>
+                            <!-- Transparent (not a solid fill) for the same reason as the
+                                 resting-state background above: avoids a square block
+                                 poking past the spinner's rounded outer corners. -->
+                            <Setter Property="Background" TargetName="border" Value="Transparent"/>
                             <Setter Property="BorderBrush" TargetName="border" Value="{StaticResource BorderColor}"/>
                             <Setter Property="TextElement.Foreground" TargetName="contentPresenter" Value="DimGray"/>
                         </Trigger>
@@ -335,18 +391,19 @@
         <Setter Property="Background" Value="{StaticResource BackgroundColor}" />
         <Setter Property="Foreground" Value="{StaticResource ForegroundColor}" />
         <Setter Property="BorderBrush" Value="{StaticResource BorderColor}" />
+        <Setter Property="SelectionBrush" Value="{DynamicResource AccentColor}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type TextBox}">
-                    <Border x:Name="border" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Background="{TemplateBinding Background}" SnapsToDevicePixels="True">
+                    <Border x:Name="border" CornerRadius="4" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Background="{TemplateBinding Background}" SnapsToDevicePixels="True">
                         <ScrollViewer x:Name="PART_ContentHost" Focusable="false" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter Property="BorderBrush" Value="{StaticResource SecondaryColor}"/>
+                            <Setter Property="BorderBrush" Value="{DynamicResource AccentColor}"/>
                         </Trigger>
                         <Trigger Property="IsFocused" Value="True">
-                            <Setter Property="BorderBrush" Value="{StaticResource SecondaryColor}"/>
+                            <Setter Property="BorderBrush" Value="{DynamicResource AccentColor}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" TargetName="border" Value="0.8" />
@@ -407,7 +464,7 @@
             </Trigger>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="Background" TargetName="checkBoxBorder" Value="{StaticResource BackgroundColor}" />
-                <Setter Property="BorderBrush" TargetName="checkBoxBorder" Value="{StaticResource SecondaryColor}" />
+                <Setter Property="BorderBrush" TargetName="checkBoxBorder" Value="{DynamicResource SecondaryColor}" />
                 <Setter Property="Fill" TargetName="optionMark" Value="{StaticResource ForegroundColor}" />
                 <Setter Property="Fill" TargetName="indeterminateMark" Value="{StaticResource ForegroundColor}"/>
             </Trigger>
@@ -418,8 +475,8 @@
                 <Setter Property="Fill" TargetName="indeterminateMark" Value="#FFE6E6E6"/>
             </Trigger>
             <Trigger Property="IsPressed" Value="True">
-                <Setter Property="Background" TargetName="checkBoxBorder" Value="{StaticResource AccentColor}"/>
-                <Setter Property="BorderBrush" TargetName="checkBoxBorder" Value="{StaticResource SecondaryColor}"/>
+                <Setter Property="Background" TargetName="checkBoxBorder" Value="{DynamicResource AccentColor}"/>
+                <Setter Property="BorderBrush" TargetName="checkBoxBorder" Value="{DynamicResource SecondaryColor}"/>
                 <Setter Property="Fill" TargetName="optionMark" Value="{StaticResource ForegroundColor}"/>
                 <Setter Property="Fill" TargetName="indeterminateMark" Value="{StaticResource ForegroundColor}"/>
             </Trigger>
@@ -458,15 +515,42 @@
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
                         <Border Padding="0,2,0,0">
-                            <TabPanel IsItemsHost="True"/>
+                            <WrapPanel IsItemsHost="True" Orientation="Horizontal"/>
                         </Border>
-                        <Border BorderThickness="0,2,0,0" BorderBrush="{StaticResource AccentColor}" Grid.Row="1">
-                            <Border BorderThickness="0,0,0,2" BorderBrush="{StaticResource BorderColor}">
-                                <Grid Margin="0,5,0,0">
-                                    <ContentPresenter x:Name="PART_Presenter" ContentSource="SelectedContent" HorizontalAlignment="Stretch"/>
-                                    <Rectangle x:Name="PART_TempArea"/>
-                                </Grid>
-                            </Border>
+                        <Border BorderThickness="0,0,0,2" BorderBrush="{DynamicResource BackgroundColor}" Grid.Row="1">
+                            <Grid Margin="0,5,0,0">
+                                <ContentPresenter x:Name="PART_Presenter" ContentSource="SelectedContent" HorizontalAlignment="Stretch"/>
+                                <Rectangle x:Name="PART_TempArea"/>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Centered variant of TabControlStyle, used only by the main
+         top-level tab strip (Controllers/Profiles/Auto Profiles/etc.) -
+         the default TabControlStyle above stays left-aligned for
+         everything else (e.g. the Axis Config/Lightbar/Touchpad/Gyro/Other
+         tabs inside Profile Editor). -->
+    <Style x:Key="MainTabControlStyle" TargetType="{x:Type TabControl}" BasedOn="{StaticResource TabControlStyle}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type TabControl}">
+                    <Grid KeyboardNavigation.TabNavigation="Local">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <Border Padding="0,2,0,0">
+                            <WrapPanel IsItemsHost="True" Orientation="Horizontal" HorizontalAlignment="Center"/>
+                        </Border>
+                        <Border BorderThickness="0,0,0,2" BorderBrush="{DynamicResource BackgroundColor}" Grid.Row="1">
+                            <Grid Margin="0,5,0,0">
+                                <ContentPresenter x:Name="PART_Presenter" ContentSource="SelectedContent" HorizontalAlignment="Stretch"/>
+                                <Rectangle x:Name="PART_TempArea"/>
+                            </Grid>
                         </Border>
                     </Grid>
                 </ControlTemplate>
@@ -476,11 +560,15 @@
 
     <!-- TabItem style -->
     <Style x:Key="TabItemStyle" TargetType="{x:Type TabItem}">
-        <Setter Property="Background" Value="{StaticResource AccentColor}"/>
-        <Setter Property="Foreground" Value="{StaticResource ForegroundColor}"/>
-        <Setter Property="MinHeight"             Value="20" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Background" Value="{DynamicResource AccentColor}"/>
+        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="FontWeight" Value="Bold"/>
         <Setter Property="MinWidth"              Value="50" />
-        <Setter Property="Padding" Value="10,0,10,0"/>
+        <Setter Property="Margin" Value="0,0,4,0"/>
+        <Setter Property="Padding" Value="10,4,10,4"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
         <Setter Property="LayoutTransform" >
             <Setter.Value>
                 <ScaleTransform x:Name="scaleTransform" />
@@ -489,24 +577,30 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type TabItem}">
-                    <Border BorderBrush="Transparent" Width="{TemplateBinding Width}" 
-                                    Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
-                        <TextBlock Text="{TemplateBinding Header}" Foreground="{TemplateBinding Foreground}"/>
+                    <Border x:Name="tabBorder"
+                                    Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
+                                    CornerRadius="6" SnapsToDevicePixels="True">
+                        <TextBlock Text="{TemplateBinding Header}" Foreground="{TemplateBinding Foreground}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   TextWrapping="NoWrap"/>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter Property="Background" Value="{StaticResource AccentColor}" />
-                            <Setter Property="Foreground" Value="{StaticResource ForegroundColor}" />
+                            <Setter Property="Opacity" TargetName="tabBorder" Value="1"/>
                         </Trigger>
-                        <Trigger Property="IsMouseDirectlyOver" Value="True">
-                            <Setter Property="Background" Value="{StaticResource ForegroundColor}"/>
-                        </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsSelected" Value="False"/>
+                                <Condition Property="IsMouseOver" Value="True"/>
+                            </MultiTrigger.Conditions>
+                            <Setter Property="Opacity" TargetName="tabBorder" Value="0.75"/>
+                        </MultiTrigger>
                         <MultiTrigger>
                             <MultiTrigger.Conditions>
                                 <Condition Property="IsMouseOver" Value="False"/>
                                 <Condition Property="IsSelected" Value="False"/>
                             </MultiTrigger.Conditions>
-                            <Setter Property="Background" Value="Transparent"/>
+                            <Setter Property="Opacity" TargetName="tabBorder" Value="0.5"/>
                         </MultiTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -523,7 +617,7 @@
         <ControlTemplate.Triggers>
             <Trigger Property="IsEnabled" Value="False">
                 <Setter Property="Background" TargetName="Bd" Value="{StaticResource BackgroundColor}"/>
-                <Setter Property="BorderBrush" TargetName="Bd" Value="{StaticResource SecondaryColor}"/>
+                <Setter Property="BorderBrush" TargetName="Bd" Value="{DynamicResource SecondaryColor}"/>
             </Trigger>
             <MultiTrigger>
                 <MultiTrigger.Conditions>
@@ -621,7 +715,7 @@
         <Setter Property="Background" Value="{StaticResource BackgroundColor}"/>
         <Setter Property="BorderBrush" Value="{StaticResource BorderColor}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="Foreground" Value="{StaticResource SecondaryColor}"/>
+        <Setter Property="Foreground" Value="{DynamicResource SecondaryColor}"/>
         <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto"/>
         <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
         <Setter Property="ScrollViewer.CanContentScroll" Value="true"/>
@@ -669,10 +763,40 @@
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="true">
-                            <Setter TargetName="innerBorder" Property="Background" Value="{StaticResource SecondaryColor}"/>
+                            <Setter TargetName="innerBorder" Property="Background" Value="{DynamicResource SecondaryColor}"/>
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="innerBorder" Property="Background" Value="{StaticResource AccentColor}"/>
+                            <Setter TargetName="innerBorder" Property="Background" Value="{DynamicResource AccentColor}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ListBoxItem style - mirrors ListViewItemStyle above. ListBoxItem had
+         no custom style at all before, so it fell back to native Windows
+         selection chrome (system accent, usually blue) regardless of the
+         app's chosen theme color. This fixes that for every ListBox in the
+         app (controller list, profile list, device list, etc.) -->
+    <Style TargetType="{x:Type ListBoxItem}">
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="4,2" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ListBoxItem}">
+                    <Border x:Name="innerBorder"
+                            Background="{TemplateBinding Background}"
+                            Padding="{TemplateBinding Padding}"
+                            SnapsToDevicePixels="true">
+                        <ContentPresenter />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="true">
+                            <Setter TargetName="innerBorder" Property="Background" Value="{DynamicResource SecondaryColor}"/>
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="innerBorder" Property="Background" Value="{DynamicResource AccentColor}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -700,7 +824,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter Property="Background" Value="{StaticResource SecondaryColor}"/>
+                            <Setter Property="Background" Value="{DynamicResource SecondaryColor}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -796,7 +920,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type ToggleButton}">
                     <Grid HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-                        <Border BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}" Background="{StaticResource BackgroundColor}">
+                        <Border CornerRadius="4" BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}" Background="{StaticResource BackgroundColor}">
                             <Path Data="M 0 0 L 4 4 L 8 0 Z" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,5,0" Fill="{StaticResource ForegroundColor}"/>
                         </Border>
                     </Grid>
@@ -827,7 +951,7 @@
                                           ContentTemplate="{TemplateBinding ItemTemplate}" Margin="5,0,0,0"/>
 
                         <Popup x:Name="PART_Popup" AllowsTransparency="True" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" PopupAnimation="Slide">
-                            <Border BorderThickness="1" MinWidth="{TemplateBinding ActualWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                            <Border BorderThickness="1" CornerRadius="4" MinWidth="{TemplateBinding ActualWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}"
                                             Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}">
                                 <ScrollViewer>
                                     <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained" Margin="0,5,0,5"/>
@@ -838,13 +962,13 @@
 
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter Property="BorderBrush" Value="{StaticResource SecondaryColor}"/>
+                            <Setter Property="BorderBrush" Value="{DynamicResource AccentColor}"/>
                         </Trigger>
                         <Trigger Property="IsFocused" Value="True">
-                            <Setter Property="BorderBrush" Value="{StaticResource SecondaryColor}"/>
+                            <Setter Property="BorderBrush" Value="{DynamicResource AccentColor}"/>
                         </Trigger>
                         <Trigger Property="IsDropDownOpen" Value="True">
-                            <Setter Property="BorderBrush" Value="{StaticResource AccentColor}"/>
+                            <Setter Property="BorderBrush" Value="{DynamicResource AccentColor}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -857,6 +981,34 @@
         <Setter Property="Background" Value="{StaticResource BackgroundColor}" />
         <Setter Property="BorderBrush" Value="{StaticResource BorderColor}" />
         <Setter Property="Foreground" Value="{StaticResource ForegroundColor}" />
+        <Setter Property="Padding" Value="4,2" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ComboBoxItem}">
+                    <Border x:Name="itemBorder"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            Padding="{TemplateBinding Padding}"
+                            SnapsToDevicePixels="True">
+                        <ContentPresenter />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="itemBorder" Property="Background" Value="{DynamicResource AccentColor}"/>
+                            <Setter Property="Foreground" Value="White"/>
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="itemBorder" Property="Background" Value="{DynamicResource AccentColor}"/>
+                            <Setter Property="Foreground" Value="White"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <Style x:Key="DoubleUpDownStyle" TargetType="{x:Type xctk:DoubleUpDown}">
@@ -906,7 +1058,7 @@
                     </xctk:ButtonSpinner>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter Property="BorderBrush" Value="{StaticResource SecondaryColor}"/>
+                            <Setter Property="BorderBrush" Value="{DynamicResource SecondaryColor}"/>
                         </Trigger>
                         <MultiDataTrigger>
                             <MultiDataTrigger.Conditions>
@@ -919,13 +1071,13 @@
                             <Setter Property="IsReadOnly" TargetName="PART_TextBox" Value="True"/>
                         </DataTrigger>
                         <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                            <Setter Property="BorderBrush" Value="{StaticResource SecondaryColor}"/>
+                            <Setter Property="BorderBrush" Value="{DynamicResource SecondaryColor}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Foreground" Value="DimGray"/>
                         </Trigger>
                         <Trigger Property="IsFocused" Value="True">
-                            <Setter TargetName="PART_TextBox" Property="BorderBrush" Value="{StaticResource SecondaryColor}"/>
+                            <Setter TargetName="PART_TextBox" Property="BorderBrush" Value="{DynamicResource SecondaryColor}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -946,7 +1098,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type xctk:ButtonSpinner}">
-                    <Border x:Name="Border" Background="{TemplateBinding Background}" BorderThickness="{TemplateBinding BorderThickness}" BorderBrush="{TemplateBinding BorderBrush}" SnapsToDevicePixels="True">
+                    <Border x:Name="Border" Background="{TemplateBinding Background}" BorderThickness="{TemplateBinding BorderThickness}" BorderBrush="{TemplateBinding BorderBrush}" CornerRadius="4" SnapsToDevicePixels="True">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition x:Name="firstContentColumn" Width="*"/>
@@ -969,10 +1121,10 @@
                             <Setter Property="Width" TargetName="gridContent" Value="0"/>
                         </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter Property="BorderBrush" Value="{StaticResource SecondaryColor}"/>
+                            <Setter Property="BorderBrush" Value="{DynamicResource SecondaryColor}"/>
                         </Trigger>
                         <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                            <Setter Property="BorderBrush" Value="{StaticResource SecondaryColor}"/>
+                            <Setter Property="BorderBrush" Value="{DynamicResource SecondaryColor}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Background" Value="DimGray"/>
@@ -1042,7 +1194,7 @@
     </Style>
 
     <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="{x:Type Separator}">
-        <Setter Property="Background" Value="{StaticResource SecondaryColor}" />
+        <Setter Property="Background" Value="{DynamicResource SecondaryColor}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type Separator}">
@@ -1095,9 +1247,9 @@
                         </Trigger>
                         <Trigger Property="IsHighlighted" Value="True">
                             <Setter Property="BorderBrush" TargetName="Border" Value="#80DADADA"/>
-                            <Setter Property="Background" TargetName="Border" Value="#210080FF"/>
+                            <Setter Property="Background" TargetName="Border" Value="{DynamicResource AccentColor}"/>
                             <Setter Property="BorderBrush" TargetName="GlyphPanel" Value="#90006CD9"/>
-                            <Setter Property="Background" TargetName="GlyphPanel" Value="#FFEEF5FD"/>
+                            <Setter Property="Background" TargetName="GlyphPanel" Value="{DynamicResource BackgroundColor}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
@@ -1119,9 +1271,9 @@
                                     <Path x:Name="GlyphPanel" Data="M0,2.5L2.5,5 7,0.5" FlowDirection="LeftToRight" Margin="4,0,6,0" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.2" Visibility="Collapsed" VerticalAlignment="Center"/>
                                     <ContentPresenter ContentTemplate="{TemplateBinding HeaderTemplate}" Content="{TemplateBinding Header}" ContentStringFormat="{TemplateBinding HeaderStringFormat}" ContentSource="Header" Margin="{TemplateBinding Padding}" RecognizesAccessKey="True" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
                                     <Popup x:Name="PART_Popup" AllowsTransparency="True" Focusable="False" HorizontalOffset="-1" IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}" PopupAnimation="{DynamicResource {x:Static SystemParameters.MenuPopupAnimationKey}}" Placement="Bottom">
-                                        <Border x:Name="SubMenuBorder" BorderBrush="#FFB6BDC5" BorderThickness="1" Background="#FFEEF5FD">
+                                        <Border x:Name="SubMenuBorder" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" Background="{DynamicResource BackgroundColor}">
                                             <Grid>
-                                                <Rectangle Fill="#FFEEF5FD" HorizontalAlignment="Left" Height="1" Margin="0,-1,0,0" VerticalAlignment="Top" Width="{Binding ActualWidth, ElementName=Header}"/>
+                                                <Rectangle Fill="{DynamicResource BackgroundColor}" HorizontalAlignment="Left" Height="1" Margin="0,-1,0,0" VerticalAlignment="Top" Width="{Binding ActualWidth, ElementName=Header}"/>
                                                 <ScrollViewer x:Name="SubMenuScrollViewer" Style="{DynamicResource {ComponentResourceKey ResourceId=MenuScrollViewer, TypeInTargetAssembly={x:Type FrameworkElement}}}">
                                                     <Grid RenderOptions.ClearTypeHint="Enabled" Grid.IsSharedSizeScope="True">
                                                         <Grid.ColumnDefinitions>
@@ -1131,7 +1283,7 @@
                                                         <Canvas HorizontalAlignment="Left" Height="0" VerticalAlignment="Top" Width="0">
                                                             <Rectangle x:Name="OpaqueRect" Fill="{Binding Background, ElementName=SubMenuBorder}" Height="{Binding ActualHeight, ElementName=SubMenuBorder}" Width="{Binding ActualWidth, ElementName=SubMenuBorder}"/>
                                                         </Canvas>
-                                                        <Rectangle Fill="#FFEEF5FD" Margin="0,1"/>
+                                                        <Rectangle Fill="{DynamicResource BackgroundColor}" Margin="0,1"/>
                                                         <ItemsPresenter x:Name="ItemsPresenter" Grid.ColumnSpan="2" KeyboardNavigation.DirectionalNavigation="Cycle" Margin="0,0,0,1" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" KeyboardNavigation.TabNavigation="Cycle"/>
                                                     </Grid>
                                                 </ScrollViewer>
@@ -1153,11 +1305,11 @@
                                 </Trigger>
                                 <Trigger Property="IsHighlighted" Value="True">
                                     <Setter Property="BorderBrush" TargetName="Border" Value="#80DADADA"/>
-                                    <Setter Property="Background" TargetName="Border" Value="#210080FF"/>
+                                    <Setter Property="Background" TargetName="Border" Value="{DynamicResource AccentColor}"/>
                                 </Trigger>
                                 <Trigger Property="IsSubmenuOpen" Value="True">
-                                    <Setter Property="BorderBrush" TargetName="Border" Value="#FFB6BDC5"/>
-                                    <Setter Property="Background" TargetName="Border" Value="#FFEEF5FD"/>
+                                    <Setter Property="BorderBrush" TargetName="Border" Value="{DynamicResource BorderColor}"/>
+                                    <Setter Property="Background" TargetName="Border" Value="{DynamicResource BackgroundColor}"/>
                                 </Trigger>
                                 <Trigger Property="IsEnabled" Value="False">
                                     <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
@@ -1195,7 +1347,7 @@
                                 </Trigger>
                                 <Trigger Property="IsHighlighted" Value="True">
                                     <Setter Property="BorderBrush" TargetName="Border" Value="#80DADADA"/>
-                                    <Setter Property="Background" TargetName="Border" Value="#210080FF"/>
+                                    <Setter Property="Background" TargetName="Border" Value="{DynamicResource AccentColor}"/>
                                 </Trigger>
                                 <Trigger Property="IsEnabled" Value="False">
                                     <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
@@ -1231,7 +1383,7 @@
                                 </Trigger>
                                 <Trigger Property="IsHighlighted" Value="True">
                                     <Setter Property="BorderBrush" TargetName="Border" Value="#80DADADA"/>
-                                    <Setter Property="Background" TargetName="Border" Value="{StaticResource AccentColor}"/>
+                                    <Setter Property="Background" TargetName="Border" Value="{DynamicResource AccentColor}"/>
                                 </Trigger>
                                 <Trigger Property="IsEnabled" Value="False">
                                     <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
@@ -1264,7 +1416,7 @@
                                 <ContentPresenter ContentTemplate="{TemplateBinding HeaderTemplate}" Content="{TemplateBinding Header}" Grid.Column="1" ContentStringFormat="{TemplateBinding HeaderStringFormat}" ContentSource="Header" Margin="{TemplateBinding Padding}" RecognizesAccessKey="True" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
                                 <Path Grid.Column="3" DockPanel.Dock="Right" Data="M0,0L4,3.5 0,7z" Fill="{TemplateBinding Foreground}" Margin="4,0,6,0" VerticalAlignment="Center"/>
                                 <Popup x:Name="PART_Popup" AllowsTransparency="True" Focusable="False" IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}" PopupAnimation="{DynamicResource {x:Static SystemParameters.MenuPopupAnimationKey}}" Placement="Right">
-                                    <Border x:Name="SubMenuBorder" BorderBrush="#FFB6BDC5" BorderThickness="1" Background="#FFEEF5FD" Grid.IsSharedSizeScope="True">
+                                    <Border x:Name="SubMenuBorder" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" Background="{DynamicResource BackgroundColor}" Grid.IsSharedSizeScope="True">
                                         <ScrollViewer x:Name="SubMenuScrollViewer" Style="{DynamicResource {ComponentResourceKey ResourceId=MenuScrollViewer, TypeInTargetAssembly={x:Type FrameworkElement}}}">
                                             <Grid RenderOptions.ClearTypeHint="Enabled">
                                                 <Grid.ColumnDefinitions>
@@ -1274,7 +1426,7 @@
                                                 <Canvas HorizontalAlignment="Left" Height="0" VerticalAlignment="Top" Width="0">
                                                     <Rectangle x:Name="OpaqueRect" Fill="{Binding Background, ElementName=SubMenuBorder}" Height="{Binding ActualHeight, ElementName=SubMenuBorder}" Width="{Binding ActualWidth, ElementName=SubMenuBorder}"/>
                                                 </Canvas>
-                                                <Rectangle Fill="#FFEEF5FD" Margin="0,1"/>
+                                                <Rectangle Fill="{DynamicResource BackgroundColor}" Margin="0,1"/>
                                                 <ItemsPresenter x:Name="ItemsPresenter" Grid.ColumnSpan="2" KeyboardNavigation.DirectionalNavigation="Cycle" Margin="0,0,0,1" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" KeyboardNavigation.TabNavigation="Cycle"/>
                                             </Grid>
                                         </ScrollViewer>
@@ -1294,9 +1446,9 @@
                                 </Trigger>
                                 <Trigger Property="IsHighlighted" Value="True">
                                     <Setter Property="BorderBrush" TargetName="Border" Value="#80DADADA"/>
-                                    <Setter Property="Background" TargetName="Border" Value="{StaticResource AccentColor}"/>
+                                    <Setter Property="Background" TargetName="Border" Value="{DynamicResource AccentColor}"/>
                                     <Setter Property="BorderBrush" TargetName="GlyphPanel" Value="#90006CD9"/>
-                                    <Setter Property="Background" TargetName="GlyphPanel" Value="#FFEEF5FD"/>
+                                    <Setter Property="Background" TargetName="GlyphPanel" Value="{DynamicResource BackgroundColor}"/>
                                 </Trigger>
                                 <Trigger Property="IsEnabled" Value="False">
                                     <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
@@ -1397,8 +1549,8 @@
                                 <Condition Property="RenderEnabled" Value="True"/>
                                 <Condition Property="RenderPressed" Value="True"/>
                             </MultiTrigger.Conditions>
-                            <Setter Property="BorderBrush" TargetName="OuterBorder" Value="{StaticResource SecondaryColor}"/>
-                            <Setter Property="Background" TargetName="OuterBorder" Value="{StaticResource AccentColor}"/>
+                            <Setter Property="BorderBrush" TargetName="OuterBorder" Value="{DynamicResource SecondaryColor}"/>
+                            <Setter Property="Background" TargetName="OuterBorder" Value="{DynamicResource AccentColor}"/>
                         </MultiTrigger>
                         <MultiTrigger>
                             <MultiTrigger.Conditions>
@@ -1407,8 +1559,8 @@
                                 <Condition Property="RenderMouseOver" Value="True"/>
                                 <Condition Property="RenderPressed" Value="False"/>
                             </MultiTrigger.Conditions>
-                            <Setter Property="BorderBrush" TargetName="OuterBorder" Value="{StaticResource AccentColor}"/>
-                            <Setter Property="Background" TargetName="OuterBorder" Value="{StaticResource SecondaryColor}"/>
+                            <Setter Property="BorderBrush" TargetName="OuterBorder" Value="{DynamicResource AccentColor}"/>
+                            <Setter Property="Background" TargetName="OuterBorder" Value="{DynamicResource SecondaryColor}"/>
                         </MultiTrigger>
                         <MultiTrigger>
                             <MultiTrigger.Conditions>
@@ -1417,8 +1569,8 @@
                                 <Condition Property="RenderMouseOver" Value="False"/>
                                 <Condition Property="RenderPressed" Value="False"/>
                             </MultiTrigger.Conditions>
-                            <Setter Property="BorderBrush" TargetName="OuterBorder" Value="{StaticResource SecondaryColor}"/>
-                            <Setter Property="Background" TargetName="OuterBorder" Value="{StaticResource AccentColor}"/>
+                            <Setter Property="BorderBrush" TargetName="OuterBorder" Value="{DynamicResource SecondaryColor}"/>
+                            <Setter Property="Background" TargetName="OuterBorder" Value="{DynamicResource AccentColor}"/>
                         </MultiTrigger>
                         <MultiTrigger>
                             <MultiTrigger.Conditions>
@@ -1427,8 +1579,8 @@
                                 <Condition Property="RenderPressed" Value="False"/>
                                 <Condition Property="RenderMouseOver" Value="False"/>
                             </MultiTrigger.Conditions>
-                            <Setter Property="BorderBrush" TargetName="OuterBorder" Value="{StaticResource AccentColor}"/>
-                            <Setter Property="Background" TargetName="OuterBorder" Value="{StaticResource SecondaryColor}"/>
+                            <Setter Property="BorderBrush" TargetName="OuterBorder" Value="{DynamicResource AccentColor}"/>
+                            <Setter Property="Background" TargetName="OuterBorder" Value="{DynamicResource SecondaryColor}"/>
                         </MultiTrigger>
                         <MultiTrigger>
                             <MultiTrigger.Conditions>
@@ -1759,10 +1911,10 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="true">
-                            <Setter Property="Background" TargetName="Bd" Value="{StaticResource SecondaryColor}"/>
+                            <Setter Property="Background" TargetName="Bd" Value="{DynamicResource SecondaryColor}"/>
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="true">
-                            <Setter Property="Background" TargetName="Bd" Value="{StaticResource SecondaryColor}"/>
+                            <Setter Property="Background" TargetName="Bd" Value="{DynamicResource SecondaryColor}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="false">
                             <Setter Property="Foreground" Value="{StaticResource BorderColor}"/>
@@ -1796,10 +1948,10 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="true">
-                            <Setter Property="Background" TargetName="Bd" Value="{StaticResource SecondaryColor}"/>
+                            <Setter Property="Background" TargetName="Bd" Value="{DynamicResource SecondaryColor}"/>
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="true">
-                            <Setter Property="Background" TargetName="Bd" Value="{StaticResource SecondaryColor}"/>
+                            <Setter Property="Background" TargetName="Bd" Value="{DynamicResource SecondaryColor}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="false">
                             <Setter Property="Foreground" Value="{StaticResource BorderColor}"/>
@@ -1888,13 +2040,122 @@
 
     <!-- Now apply custom styles -->
     <Style BasedOn="{StaticResource WindowStyle}" TargetType="{x:Type Window}" />
+
+    <!-- ── Toggle Switch Style (replaces CheckBox app-wide) ──────────────── -->
+    <!-- ToggleOnImg / ToggleOffImg resolve directly to on.png/off.png via
+         pack URI (see the BitmapImage declarations above) -->
+    <Style x:Key="ToggleSwitchStyle" TargetType="{x:Type CheckBox}">
+        <Setter Property="Focusable" Value="True"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type CheckBox}">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Grid Width="48" Height="16" VerticalAlignment="Center"
+                              RenderOptions.BitmapScalingMode="HighQuality">
+                            <Image x:Name="imgOff"
+                                   Source="{StaticResource ToggleOffImg}"
+                                   Stretch="Uniform" Opacity="1"
+                                   SnapsToDevicePixels="True"
+                                   UseLayoutRounding="True"/>
+                            <Image x:Name="imgOn"
+                                   Source="{StaticResource ToggleOnImg}"
+                                   Stretch="Uniform" Opacity="0"
+                                   SnapsToDevicePixels="True"
+                                   UseLayoutRounding="True"/>
+                        </Grid>
+                        <ContentPresenter Margin="6,0,0,0" VerticalAlignment="Center"
+                                          RecognizesAccessKey="True"/>
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="imgOn"  Property="Opacity" Value="1"/>
+                            <Setter TargetName="imgOff" Property="Opacity" Value="0"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ── Slider Style — rounded accent thumb, plain track ──────────────── -->
+    <Style x:Key="SliderStyle" TargetType="{x:Type Slider}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Slider}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <Track x:Name="PART_Track" VerticalAlignment="Center">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Command="Slider.DecreaseLarge" Focusable="False"
+                                              Height="4" Background="{StaticResource BorderColor}"
+                                              BorderThickness="0" Cursor="Arrow">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate TargetType="RepeatButton">
+                                            <Border Background="{TemplateBinding Background}" CornerRadius="2"/>
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Command="Slider.IncreaseLarge" Focusable="False"
+                                              Height="4" Background="{StaticResource BorderColor}"
+                                              BorderThickness="0" Cursor="Arrow">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate TargetType="RepeatButton">
+                                            <Border Background="{TemplateBinding Background}" CornerRadius="2"/>
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.IncreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb x:Name="sliderThumb" Width="18" Height="18" Cursor="Hand">
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Border x:Name="thumbBorder" Width="18" Height="18"
+                                                    CornerRadius="4"
+                                                    BorderThickness="1.5"
+                                                    BorderBrush="{DynamicResource AccentColor}">
+                                                <Border.Background>
+                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                        <GradientStop Color="#22FFFFFF" Offset="0"/>
+                                                        <GradientStop Color="#00000000" Offset="0.6"/>
+                                                    </LinearGradientBrush>
+                                                </Border.Background>
+                                                <Border Background="{DynamicResource AccentColor}"
+                                                        CornerRadius="2.5" Margin="2"/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="thumbBorder" Property="Opacity" Value="0.85"/>
+                                                </Trigger>
+                                                <Trigger Property="IsDragging" Value="True">
+                                                    <Setter TargetName="thumbBorder" Property="Opacity" Value="0.7"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <!--<Style BasedOn="{StaticResource RectangleStyle}" TargetType="{x:Type Rectangle}" />-->
     <Style BasedOn="{StaticResource LabelStyle}" TargetType="{x:Type Label}" />
     <Style BasedOn="{StaticResource ButtonStyle}" TargetType="{x:Type Button}" />
     <Style BasedOn="{StaticResource RepeatButtonStyle}" TargetType="{x:Type RepeatButton}" />
     <Style BasedOn="{StaticResource TextBoxStyle}" TargetType="{x:Type TextBox}" />
     <Style BasedOn="{StaticResource RichTextBoxStyle}" TargetType="{x:Type RichTextBox}" />
-    <Style BasedOn="{StaticResource CheckBoxStyle}" TargetType="{x:Type CheckBox}" />
+    <Style BasedOn="{StaticResource ToggleSwitchStyle}" TargetType="{x:Type CheckBox}" />
+    <Style BasedOn="{StaticResource SliderStyle}" TargetType="{x:Type Slider}" />
     <Style BasedOn="{StaticResource TabControlStyle}" TargetType="{x:Type TabControl}" />
     <Style BasedOn="{StaticResource TabItemStyle}" TargetType="{x:Type TabItem}" />
     <Style BasedOn="{StaticResource RadioButtonStyle}" TargetType="{x:Type RadioButton}" />

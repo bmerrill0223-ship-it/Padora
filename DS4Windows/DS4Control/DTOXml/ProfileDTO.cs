@@ -1239,6 +1239,17 @@ namespace DS4WinWPF.DS4Control.DTOXml
             get; set;
         }
 
+        // Precision Tuner (Aim Adjustment, X/Y Axis Dropper, Accelerated
+        // Firing, etc.) now lives directly in the profile XML instead of a
+        // separate per-controller-slot file, so it travels with the profile
+        // when it's shared/exported instead of being tied to whichever USB
+        // slot the controller happened to be plugged into.
+        [XmlElement("PrecisionTuner")]
+        public DS4WinWPF.DS4Forms.PrecisionTunerSettings PrecisionTuner
+        {
+            get; set;
+        } = new DS4WinWPF.DS4Forms.PrecisionTunerSettings();
+
         [XmlElement("DualSenseControllerSettings")]
         public DualSenseControllerSettings DualSenseControllerSettings
         {
@@ -1982,6 +1993,9 @@ namespace DS4WinWPF.DS4Control.DTOXml
             {
                 ShiftControl.Extras = shiftExtrasSerializer;
             }
+
+            PrecisionTuner = DS4Windows.Global.PrecisionTunerSettingsArray[deviceIndex]
+                ?? new DS4WinWPF.DS4Forms.PrecisionTunerSettings();
         }
 
         public void MapTo(BackingStore destination)
@@ -2564,6 +2578,9 @@ namespace DS4WinWPF.DS4Control.DTOXml
                     }
                 }
             }
+
+            DS4Windows.Global.PrecisionTunerSettingsArray[deviceIndex] =
+                PrecisionTuner ?? new DS4WinWPF.DS4Forms.PrecisionTunerSettings();
         }
 
         public void PostProcessXml()

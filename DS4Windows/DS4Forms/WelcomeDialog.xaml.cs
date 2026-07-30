@@ -123,6 +123,12 @@ namespace DS4WinWPF.DS4Forms
                 Environment.Is64BitOperatingSystem;
         }
 
+        protected override void OnSourceInitialized(EventArgs e)
+        {
+            base.OnSourceInitialized(e);
+            TitleBarHelper.ApplyCurrentAppTheme(this);
+        }
+
         private bool IsFakerInputControlCompatible()
         {
             // FakerInput works on Windows 8.1 and later. Going to attempt

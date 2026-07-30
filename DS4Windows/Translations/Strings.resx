@@ -454,6 +454,30 @@ Example: whyme_DS4Windows</value>
   <data name="HidHideConfigClient" xml:space="preserve">
     <value>HidHide Configuration Client</value>
   </data>
+  <data name="HidHideManagerIntro" xml:space="preserve">
+    <value>Hide controllers from other applications so only Padora's virtual controller is visible, or list applications that should still be allowed to see the real hardware.</value>
+  </data>
+  <data name="HidHideNotInstalled" xml:space="preserve">
+    <value>The HidHide driver was not found on this system. Install HidHide to use device hiding.</value>
+  </data>
+  <data name="HidHideChangesApplied" xml:space="preserve">
+    <value>Changes applied.</value>
+  </data>
+  <data name="HiddenDevices" xml:space="preserve">
+    <value>Hidden Devices</value>
+  </data>
+  <data name="AllowedApplications" xml:space="preserve">
+    <value>Allowed Applications</value>
+  </data>
+  <data name="InvertWhitelist" xml:space="preserve">
+    <value>Invert list (block these apps instead of allowing them)</value>
+  </data>
+  <data name="RefreshDevices" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="HidHideFilteringEnabled" xml:space="preserve">
+    <value>Enable device hiding</value>
+  </data>
   <data name="ExclusiveAccess" xml:space="preserve">
     <value>Exclusive Access</value>
   </data>
@@ -904,6 +928,9 @@ Disabled:
   <data name="AbsoluteMouseOptions" xml:space="preserve">
     <value>Absolute Mouse Options</value>
   </data>
+  <data name="MouseOptions" xml:space="preserve">
+    <value>Mouse Options</value>
+  </data>
   <data name="AntiRadius" xml:space="preserve">
     <value>Anti Radius</value>
   </data>
@@ -1307,7 +1334,7 @@ To setup Bluetooth (optional): Hold the PS Button and Share for 3 seconds. The l
     <value>(Optional) Step 5: Install FakerInput Driver</value>
   </data>
   <data name="Welcome.WinTitle" xml:space="preserve">
-    <value>Welcome to DS4Windows</value>
+    <value>Welcome to Padora</value>
   </data>
   <data name="SpecialActionEdit.CheckBattery" xml:space="preserve">
     <value>Check Battery Life</value>

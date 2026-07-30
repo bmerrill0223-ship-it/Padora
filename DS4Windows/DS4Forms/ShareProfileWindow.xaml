@@ -1,0 +1,44 @@
+<Window x:Class="DS4WinWPF.DS4Forms.ShareProfileWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:DS4WinWPF.DS4Forms"
+        xmlns:lex="http://wpflocalizeextension.codeplex.com"
+        lex:LocalizeDictionary.DesignCulture=""
+        lex:ResxLocalizationProvider.DefaultAssembly="Padora"
+        lex:ResxLocalizationProvider.DefaultDictionary="Strings"
+        mc:Ignorable="d"
+        Title="Share Config" Height="200" Width="420"
+        ResizeMode="NoResize" WindowStartupLocation="CenterOwner"
+        Style="{DynamicResource WindowStyle}"
+        Closed="Window_Closed">
+    <DockPanel x:Name="mainDockPanel" Margin="8">
+        <DockPanel.Resources>
+            <local:ImageLocationPaths x:Key="ImgLocPaths" />
+        </DockPanel.Resources>
+
+        <DockPanel DockPanel.Dock="Bottom" Height="30">
+            <Button x:Name="importBtn" DockPanel.Dock="Left" Click="ImportBtn_Click" Width="110">
+                <Button.Content>
+                    <StackPanel Orientation="Horizontal">
+                        <Image Source="{Binding ImportProfile, Source={StaticResource ImgLocPaths}}" Width="16" Height="16" Margin="0,0,6,0" />
+                        <TextBlock Text="Import" VerticalAlignment="Center" Foreground="White" />
+                    </StackPanel>
+                </Button.Content>
+            </Button>
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <TextBlock x:Name="statusText" VerticalAlignment="Center" Margin="0,0,20,0"
+                           Foreground="OrangeRed" />
+                <Button x:Name="cancelBtn" Content="Cancel" Click="CancelBtn_Click" Width="70" />
+                <Button x:Name="shareBtn" Content="Save &amp; Share" Click="ShareBtn_Click" Width="100" Margin="12,0,0,0" />
+            </StackPanel>
+        </DockPanel>
+
+        <DockPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+            <TextBox x:Name="shareNameTxt" DockPanel.Dock="Bottom" Width="300" Margin="0,16,0,0" />
+            <TextBlock DockPanel.Dock="Top" Text="Name this shared config:" />
+        </DockPanel>
+    </DockPanel>
+</Window>

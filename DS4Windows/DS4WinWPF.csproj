@@ -2,13 +2,14 @@
 
 	<PropertyGroup>
 		<OutputType>WinExe</OutputType>
-		<TargetFramework>net8.0-windows</TargetFramework>
+		<TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+		<SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
 		<UseWPF>true</UseWPF>
 		<Platforms>x64;x86</Platforms>
 		<RuntimeIdentifiers>win-x64;win-x86</RuntimeIdentifiers>
 		<RootNamespace>DS4WinWPF</RootNamespace>
-		<AssemblyName>DS4Windows</AssemblyName>
-		<ApplicationIcon>DS4W.ico</ApplicationIcon>
+		<AssemblyName>Padora</AssemblyName>
+		<ApplicationIcon>P0V.ico</ApplicationIcon>
 		<ApplicationManifest>app.manifest</ApplicationManifest>
 		<StartupObject>DS4WinWPF.App</StartupObject>
 		<NeutralLanguage>en</NeutralLanguage>
@@ -21,6 +22,7 @@
 		<Configuration Condition="'$(Configuration)' == ''">Debug</Configuration>
 		<Platform Condition=" '$(Platform)' == '' ">x64</Platform>
 		<Copyright>Copyright © Scarlet.Crush Productions 2012, 2013; InhexSTER, HecticSeptic, electrobrains 2013, 2014; Jays2Kings 2013, 2014, 2015, 2016; Ryochan7 2017-2023, schmaldeo 2024</Copyright>
+		<Product>Padora</Product>
 		<Description>Sony DualShock 4 to Microsoft Xinput controller mapper</Description>
 		<Authors>schmaldeo</Authors>
 		<Company>schmaldeo</Company>
@@ -65,6 +67,12 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<Content Include="Resources\off.png">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</Content>
+		<Content Include="Resources\on.png">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</Content>
 		<Content Include="BezierCurveEditor\build.js">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</Content>
@@ -83,10 +91,17 @@
 		  <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 		</PackageReference>
 		<PackageReference Include="NLog" Version="5.1.1" />
+		<!-- Official managed API for HidHide, maintained by the same author
+		     as the driver itself. Replaces a hand-rolled raw DeviceIoControl/
+		     IOCTL implementation that had unverified IOCTL codes and buffer
+		     formats and wasn't reliably communicating with the driver
+		     (Enable device hiding wasn't actually taking effect). -->
+		<PackageReference Include="Nefarius.Drivers.HidHide" Version="3.0.0" />
 		<!--<PackageReference Include="Nefarius.ViGEm.Client" Version="1.21.230" />-->
 		<PackageReference Include="Ookii.Dialogs.Wpf" Version="5.0.1" />
+		<PackageReference Include="QRCoder" Version="1.6.0" />
 		<PackageReference Include="System.Management" Version="7.0.2" />
-		<PackageReference Include="System.Memory" Version="4.5.5" />
+		<PackageReference Include="System.Memory" Version="4.6.3" />
 		<PackageReference Include="TaskScheduler" Version="2.10.1" />
 		<PackageReference Include="WPFLocalizeExtension" Version="3.9.4" />
 		<PackageReference Include="WpfScreenHelper" Version="2.1.0" />
@@ -102,6 +117,29 @@
 		<Reference Include="Nefarius.ViGEm.Client">
 			<HintPath>..\libs\$(Platform)\Nefarius.ViGEm.Client\Nefarius.ViGEm.Client.dll</HintPath>
 		</Reference>
+
+		<!-- Windows Firewall COM type library (NetFwTypeLib) - used by
+		     FirewallHelper to auto-add an inbound rule for Remote Control's
+		     port, so users don't have to do this manually themselves. -->
+		<COMReference Include="NetFwTypeLib">
+			<Guid>{58FBCF7C-E7A9-467C-80B3-FC65E8FCCA08}</Guid>
+			<VersionMajor>1</VersionMajor>
+			<VersionMinor>0</VersionMinor>
+			<Lcid>0</Lcid>
+			<WrapperTool>tlbimp</WrapperTool>
+			<Isolated>false</Isolated>
+			<EmbedInteropTypes>true</EmbedInteropTypes>
+		</COMReference>
+	</ItemGroup>
+
+	<!-- Static files served by RemoteControlServer to the mobile remote
+	     control page - copied next to the built exe so they can be read
+	     from disk at runtime rather than needing to be embedded resources. -->
+	<ItemGroup>
+		<Content Include="DS4Forms\Remote\wwwroot\**">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+			<Link>Remote\wwwroot\%(RecursiveDir)%(Filename)%(Extension)</Link>
+		</Content>
 	</ItemGroup>
 
 	<!-- Apparently the None tags are needed as well as the Resource tags.
@@ -181,7 +219,10 @@
 		<None Include="Resources\checked.png" />
 		<None Include="Resources\copy.png" />
 		<None Include="Resources\DS4W - White.ico" />
-		<None Include="Resources\DS4W.ico" />
+		<EmbeddedResource Include="DefaultProfileSeed.xml">
+			<LogicalName>DefaultProfileSeed.xml</LogicalName>
+		</EmbeddedResource>
+		<None Include="Resources\P0V.ico" />
 		<None Include="Resources\edit.png" />
 		<None Include="Resources\delete.png" />
 		<None Include="Resources\export.png" />
@@ -190,7 +231,6 @@
 	</ItemGroup>
 
 	<ItemGroup>
-
 		<Resource Include="Resources\DS4 Config_white.png" />
 		<Resource Include="Resources\newprofile_white.png" />
 		<Resource Include="Resources\copy_white.png" />
@@ -264,7 +304,12 @@
 		<Resource Include="Resources\checked.png" />
 		<Resource Include="Resources\copy.png" />
 		<Resource Include="Resources\DS4W - White.ico" />
-		<Resource Include="Resources\DS4W.ico" />
+		<Resource Include="Resources\P0V.ico" />
+		<Resource Include="Resources\P0VW.ico" />
+		<Resource Include="Resources\red.ico" />
+		<Resource Include="Resources\pink.ico" />
+		<Resource Include="Resources\green.ico" />
+		<Resource Include="Resources\disconnected-controlller.ico" />
 		<Resource Include="Resources\edit.png" />
 		<Resource Include="Resources\delete.png" />
 		<Resource Include="Resources\export.png" />
@@ -298,92 +343,6 @@
 		</EmbeddedResource>
 		<EmbeddedResource Update="Properties\Resources.zh-hans.resx">
 			<DependentUpon>Resources.resx</DependentUpon>
-		</EmbeddedResource>
-	</ItemGroup>
-
-	<ItemGroup>
-		<EmbeddedResource Update="Translations\Strings.resx">
-			<Generator>PublicResXFileCodeGenerator</Generator>
-			<LastGenOutput>Strings.Designer.cs</LastGenOutput>
-		</EmbeddedResource>
-
-		<Compile Update="Translations\Strings.Designer.cs">
-			<DesignTime>True</DesignTime>
-			<AutoGen>True</AutoGen>
-			<DependentUpon>Strings.resx</DependentUpon>
-		</Compile>
-
-		<EmbeddedResource Update="Translations\Strings.ar.resx">
-			<DependentUpon>Strings.resx</DependentUpon>
-		</EmbeddedResource>
-		<EmbeddedResource Update="Translations\Strings.cs.resx">
-			<DependentUpon>Strings.resx</DependentUpon>
-		</EmbeddedResource>
-		<EmbeddedResource Update="Translations\Strings.de.resx">
-			<DependentUpon>Strings.resx</DependentUpon>
-		</EmbeddedResource>
-		<EmbeddedResource Update="Translations\Strings.el.resx">
-			<DependentUpon>Strings.resx</DependentUpon>
-		</EmbeddedResource>
-		<EmbeddedResource Update="Translations\Strings.es.resx">
-			<DependentUpon>Strings.resx</DependentUpon>
-		</EmbeddedResource>
-		<EmbeddedResource Update="Translations\Strings.fi.resx">
-			<DependentUpon>Strings.resx</DependentUpon>
-		</EmbeddedResource>
-		<EmbeddedResource Update="Translations\Strings.fr.resx">
-			<DependentUpon>Strings.resx</DependentUpon>
-		</EmbeddedResource>
-		<EmbeddedResource Update="Translations\Strings.he.resx">
-			<DependentUpon>Strings.resx</DependentUpon>
-		</EmbeddedResource>
-		<EmbeddedResource Update="Translations\Strings.hu-HU.resx">
-			<DependentUpon>Strings.resx</DependentUpon>
-		</EmbeddedResource>
-		<EmbeddedResource Update="Translations\Strings.idn.resx">
-			<DependentUpon>Strings.resx</DependentUpon>
-		</EmbeddedResource>
-		<EmbeddedResource Update="Translations\Strings.it.resx">
-			<DependentUpon>Strings.resx</DependentUpon>
-		</EmbeddedResource>
-		<EmbeddedResource Update="Translations\Strings.ja.resx">
-			<DependentUpon>Strings.resx</DependentUpon>
-		</EmbeddedResource>
-		<EmbeddedResource Update="Translations\Strings.ms.resx">
-			<DependentUpon>Strings.resx</DependentUpon>
-		</EmbeddedResource>
-		<EmbeddedResource Update="Translations\Strings.nl.resx">
-			<DependentUpon>Strings.resx</DependentUpon>
-		</EmbeddedResource>
-		<EmbeddedResource Update="Translations\Strings.pl.resx">
-			<DependentUpon>Strings.resx</DependentUpon>
-		</EmbeddedResource>
-		<EmbeddedResource Update="Translations\Strings.pt.resx">
-			<DependentUpon>Strings.resx</DependentUpon>
-		</EmbeddedResource>
-		<EmbeddedResource Update="Translations\Strings.pt-BR.resx">
-			<DependentUpon>Strings.resx</DependentUpon>
-		</EmbeddedResource>
-		<EmbeddedResource Update="Translations\Strings.ru.resx">
-			<DependentUpon>Strings.resx</DependentUpon>
-		</EmbeddedResource>
-		<EmbeddedResource Update="Translations\Strings.se.resx">
-			<DependentUpon>Strings.resx</DependentUpon>
-		</EmbeddedResource>
-		<EmbeddedResource Update="Translations\Strings.tr.resx">
-			<DependentUpon>Strings.resx</DependentUpon>
-		</EmbeddedResource>
-		<EmbeddedResource Update="Translations\Strings.uk-UA.resx">
-			<DependentUpon>Strings.resx</DependentUpon>
-		</EmbeddedResource>
-		<EmbeddedResource Update="Translations\Strings.vi.resx">
-			<DependentUpon>Strings.resx</DependentUpon>
-		</EmbeddedResource>
-		<EmbeddedResource Update="Translations\Strings.zh-Hans.resx">
-			<DependentUpon>Strings.resx</DependentUpon>
-		</EmbeddedResource>
-		<EmbeddedResource Update="Translations\Strings.zh-Hant.resx">
-			<DependentUpon>Strings.resx</DependentUpon>
 		</EmbeddedResource>
 	</ItemGroup>
 

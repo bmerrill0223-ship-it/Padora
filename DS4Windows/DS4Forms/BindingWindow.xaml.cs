@@ -1,4 +1,4 @@
-﻿/*
+/*
 DS4Windows
 Copyright (C) 2023  Travis Nickles
 
@@ -40,6 +40,12 @@ namespace DS4WinWPF.DS4Forms
     /// </summary>
     public partial class BindingWindow : Window
     {
+
+        protected override void OnSourceInitialized(System.EventArgs e)
+        {
+            base.OnSourceInitialized(e);
+            TitleBarHelper.ApplyCurrentAppTheme(this);
+        }
         private Dictionary<Button, BindAssociation> associatedBindings =
             new Dictionary<Button, BindAssociation>();
         private Dictionary<int, Button> keyBtnMap = new Dictionary<int, Button>();
@@ -56,6 +62,18 @@ namespace DS4WinWPF.DS4Forms
             Full,
             Keyboard,
         }
+
+        // Analog stick directions exposed as pseudo-buttons. Macro recording is
+        // intentionally disabled for these so stick movement (e.g. recoil control
+        // patterns) cannot be captured and replayed as a macro.
+        private static readonly HashSet<DS4Windows.DS4Controls> stickAxisControls =
+            new HashSet<DS4Windows.DS4Controls>()
+        {
+            DS4Windows.DS4Controls.LXNeg, DS4Windows.DS4Controls.LXPos,
+            DS4Windows.DS4Controls.LYNeg, DS4Windows.DS4Controls.LYPos,
+            DS4Windows.DS4Controls.RXNeg, DS4Windows.DS4Controls.RXPos,
+            DS4Windows.DS4Controls.RYNeg, DS4Windows.DS4Controls.RYPos,
+        };
 
         public BindingWindow(int deviceNum, DS4Windows.DS4ControlSettings settings,
             ExposeMode expose = ExposeMode.Full)
@@ -111,6 +129,14 @@ namespace DS4WinWPF.DS4Forms
                 //otherKeysMouseGrid.Columns = 2;
                 Width = 950;
                 Height = 300;
+            }
+
+            // Disallow macro recording for analog stick directions (left/right stick),
+            // regardless of ExposeMode, to prevent recording/replaying stick movement.
+            if (stickAxisControls.Contains(settings.control))
+            {
+                recordMacroBtn.Visibility = Visibility.Collapsed;
+                macroOnLb.Visibility = Visibility.Collapsed;
             }
 
             ChangeForCurrentAction();
@@ -923,6 +949,12 @@ namespace DS4WinWPF.DS4Forms
 
         private void RecordMacroBtn_Click(object sender, RoutedEventArgs e)
         {
+            if (stickAxisControls.Contains(bindingVM.Settings.control))
+            {
+                // Stick-axis macro recording is disabled; ignore the request.
+                return;
+            }
+
             RecordBox box = new RecordBox(bindingVM.DeviceNum, bindingVM.Settings,
                 bindingVM.ActionBinding.IsShift());
             box.Visibility = Visibility.Visible;

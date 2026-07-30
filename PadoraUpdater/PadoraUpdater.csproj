@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>PadoraUpdater</AssemblyName>
+    <RootNamespace>PadoraUpdater</RootNamespace>
+
+    <!-- No custom icon set - drop an .ico file in this project folder and
+         uncomment the line below if you want PadoraUpdater.exe to show a
+         custom icon instead of the default .NET one. Referencing a
+         non-existent file here would fail the build entirely. -->
+    <!-- <ApplicationIcon>Updater.ico</ApplicationIcon> -->
+
+    <!-- Requires elevation up front since the installer needs to write to
+         Program Files. Padora's main app already runs elevated for
+         HidHide/ViGEmBus, so this matches that same requirement rather than
+         introducing a second, separate elevation prompt mid-update. -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Net.Http.Json" Version="8.0.0" />
+  </ItemGroup>
+
+</Project>

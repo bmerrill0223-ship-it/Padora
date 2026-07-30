@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Windows;
 using DS4Windows;
 using DS4WinWPF.DS4Forms.ViewModels;
@@ -7,6 +7,12 @@ namespace DS4WinWPF.DS4Forms;
 
 public partial class StickCalibrationWindow : Window
 {
+
+        protected override void OnSourceInitialized(System.EventArgs e)
+        {
+            base.OnSourceInitialized(e);
+            TitleBarHelper.ApplyCurrentAppTheme(this);
+        }
     private Stick _stick;
     private int _device;
     private ProfileSettingsViewModel _profileSettingsVM;

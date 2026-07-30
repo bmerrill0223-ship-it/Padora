@@ -1,0 +1,110 @@
+﻿<Window x:Class="DS4WinWPF.DS4Forms.HidHideManagerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:lex="http://wpflocalizeextension.codeplex.com"
+        lex:LocalizeDictionary.DesignCulture=""
+        lex:ResxLocalizationProvider.DefaultAssembly="Padora"
+        lex:ResxLocalizationProvider.DefaultDictionary="Strings"
+        xmlns:local="clr-namespace:DS4WinWPF.DS4Forms"
+        mc:Ignorable="d"
+        Title="{lex:Loc HidHide}" Height="560" Width="640" MinHeight="420" MinWidth="520"
+        ResizeMode="NoResize" WindowStartupLocation="CenterOwner"
+        Style="{DynamicResource WindowStyle}">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
+    </Window.Resources>
+    <DockPanel Margin="10">
+        <!-- Header -->
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <TextBlock Text="{lex:Loc HidHide}" FontSize="18" FontWeight="Bold" />
+            <TextBlock Text="{lex:Loc HidHideManagerIntro}" TextWrapping="Wrap" Margin="0,4,0,0" Opacity="0.85" />
+        </StackPanel>
+
+        <!-- Driver missing banner -->
+        <Border DockPanel.Dock="Top" Background="#FFB00020" CornerRadius="4" Padding="8" Margin="0,0,0,8"
+                Visibility="{Binding DriverMissing, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <TextBlock Text="{Binding StatusMessage}" Foreground="White" TextWrapping="Wrap" />
+        </Border>
+
+        <!-- Footer buttons -->
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+            <TextBlock Text="{Binding StatusMessage}" VerticalAlignment="Center" Margin="0,0,10,0" Opacity="0.8"
+                       Visibility="{Binding DriverAvailable, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <Button x:Name="applyBtn" Content="{lex:Loc Apply}" MinWidth="90" Margin="0,0,8,0" Click="ApplyBtn_Click"
+                    IsEnabled="{Binding DriverAvailable}" />
+            <Button x:Name="closeBtn" Content="{lex:Loc Close}" MinWidth="90" Click="CloseBtn_Click" />
+        </StackPanel>
+
+        <!-- Body: mirrors the real HidHide client's Applications / Devices tab layout -->
+        <TabControl IsEnabled="{Binding DriverAvailable}">
+
+            <!-- Applications tab -->
+            <TabItem Header="{lex:Loc AllowedApplications}">
+                <DockPanel Margin="0,8,0,0">
+                    <Grid DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <CheckBox Grid.Column="0" Content="{lex:Loc InvertWhitelist}"
+                                  IsChecked="{Binding WhitelistInverted}" VerticalAlignment="Top" />
+
+                        <TextBlock Grid.Column="1" Margin="16,0,16,0" TextWrapping="Wrap" Opacity="0.75"
+                                   VerticalAlignment="Top" FontSize="11"
+                                   Text="List here the applications HidHide should allow to look through the cloak.&#x0a;Any pre-selected application is not found at the registered location." />
+
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
+                            <Button x:Name="addAppBtn" Content="+" Width="28" Padding="0" Margin="0,0,6,0"
+                                    Click="AddAppBtn_Click" ToolTip="{lex:Loc Add}" />
+                            <Button x:Name="removeAppBtn" Content="-" Width="28" Padding="0"
+                                    Click="RemoveAppBtn_Click" ToolTip="{lex:Loc Remove}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <ListBox x:Name="whitelistListBox" ItemsSource="{Binding WhitelistedApps}"
+                             SelectionMode="Extended" Margin="0,0,0,4" />
+                </DockPanel>
+            </TabItem>
+
+            <!-- Devices tab -->
+            <TabItem Header="{lex:Loc HiddenDevices}">
+                <DockPanel Margin="0,8,0,0">
+                    <Button DockPanel.Dock="Top" x:Name="refreshDevicesBtn" Content="{lex:Loc RefreshDevices}"
+                            HorizontalAlignment="Left" Margin="0,0,0,8" Padding="12,2" Click="RefreshDevicesBtn_Click" />
+
+                    <Grid DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0" VerticalAlignment="Top">
+                            <CheckBox Content="Filter-out disconnected" IsChecked="{Binding FilterOutDisconnected}" Margin="0,0,0,4" />
+                            <CheckBox Content="Gaming devices only" IsChecked="{Binding GamingDevicesOnly}" Margin="0,0,0,4" />
+                            <CheckBox Content="Enable device hiding" IsChecked="{Binding HidHideEnabled}" />
+                        </StackPanel>
+
+                        <TextBlock Grid.Column="1" Margin="16,0,0,0" TextWrapping="Wrap" Opacity="0.75"
+                                   VerticalAlignment="Top" FontSize="11"
+                                   Text="Select one or more devices and press Enable to control the cloaking.&#x0a;RE-CONNECT the devices afterwards for changes to take effect." />
+                    </Grid>
+
+                    <ListBox x:Name="deviceListView" ItemsSource="{Binding DevicesView}" Margin="0,0,0,4">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <CheckBox Content="{Binding Description}"
+                                          IsChecked="{Binding IsHidden, UpdateSourceTrigger=PropertyChanged}"
+                                          ToolTip="{Binding InstanceId}" Margin="2" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </TabItem>
+
+        </TabControl>
+    </DockPanel>
+</Window>

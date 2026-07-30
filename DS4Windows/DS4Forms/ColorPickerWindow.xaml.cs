@@ -1,4 +1,4 @@
-﻿/*
+/*
 DS4Windows
 Copyright (C) 2023  Travis Nickles
 
@@ -37,6 +37,12 @@ namespace DS4WinWPF.DS4Forms
     /// </summary>
     public partial class ColorPickerWindow : Window
     {
+
+        protected override void OnSourceInitialized(System.EventArgs e)
+        {
+            base.OnSourceInitialized(e);
+            TitleBarHelper.ApplyCurrentAppTheme(this);
+        }
         public delegate void ColorChangedHandler(ColorPickerWindow sender, Color color);
         public event ColorChangedHandler ColorChanged;
 
@@ -48,6 +54,18 @@ namespace DS4WinWPF.DS4Forms
         private void ColorPicker_SelectedColorChanged(object sender, RoutedPropertyChangedEventArgs<Color?> e)
         {
             ColorChanged?.Invoke(this, e.NewValue.GetValueOrDefault());
+        }
+
+        private void ApplyColorBtn_Click(object sender, RoutedEventArgs e)
+        {
+            ColorChanged?.Invoke(this, colorPicker.SelectedColor.GetValueOrDefault());
+        }
+
+        private void SaveColorBtn_Click(object sender, RoutedEventArgs e)
+        {
+            ColorChanged?.Invoke(this, colorPicker.SelectedColor.GetValueOrDefault());
+            DialogResult = true;
+            Close();
         }
     }
 }

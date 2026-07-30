@@ -6,11 +6,15 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
+                <!-- Image resources must be available before theme dictionaries that reference them -->
+                <ResourceDictionary Source="DS4Forms/Themes/ImageResources.xaml" />
                 <ResourceDictionary Source="DS4Forms/Themes/DefaultTheme.xaml" />
                 <!--<ResourceDictionary Source="DS4Forms/Themes/DarkTheme.xaml" />-->
             </ResourceDictionary.MergedDictionaries>
 
             <!--<SolidColorBrush x:Key="ForegroundColor" Color="{x:Static SystemColors.ActiveCaptionTextColor}" />-->
+
+            <FontFamily x:Key="AppFontFamily">pack://application:,,,/Resources/Fonts/#Russo One</FontFamily>
 
             <Style TargetType="{x:Type Button}" x:Key="NoBGHoverBtn">
                 <Setter Property="Background" Value="Transparent" />
@@ -25,10 +29,14 @@
                 </Setter>
             </Style>
 
+            <!-- Implicit Button style — all buttons get ButtonStyle by default -->
+            <Style TargetType="{x:Type Button}" BasedOn="{StaticResource ButtonStyle}"/>
+
             <Style TargetType="{x:Type Window}" BasedOn="{StaticResource {x:Type Window}}">
                 <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
                 <Setter Property="TextOptions.TextRenderingMode" Value="ClearType" />
                 <Setter Property="TextOptions.TextHintingMode" Value="Fixed" />
+                <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}" />
             </Style>
         </ResourceDictionary>
     </Application.Resources>

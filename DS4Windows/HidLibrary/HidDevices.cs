@@ -98,6 +98,52 @@ namespace DS4Windows
             return EnumerateDevices().Select(x => new HidDevice(x.Path, x.Description)).Where(x => x.Attributes.VendorId == vendorId);
         }
 
+        /// <summary>
+        /// Opens a device by its instance ID (e.g. the parent device of a HID
+        /// sub-interface) in a fresh, class-agnostic device info set and reads
+        /// its BusReportedDeviceDesc/DeviceDesc + Manufacturer properties.
+        /// Used to get the real product name (e.g. "DualSense Edge Wireless
+        /// Controller") when the HID interface itself only reports the
+        /// generic Windows HID class driver description.
+        /// </summary>
+        private static (string description, string manufacturer) GetDeviceDescriptionFromInstanceId(string instanceId)
+        {
+            // IntPtr.Zero for the class GUID = "any device class", since the
+            // parent node (typically the actual USB/Bluetooth composite
+            // device) usually isn't itself a member of the HID class.
+            var deviceInfoSet = NativeMethods.SetupDiCreateDeviceInfoList(IntPtr.Zero, 0);
+            if (deviceInfoSet == IntPtr.Zero || deviceInfoSet.ToInt64() == NativeMethods.INVALID_HANDLE_VALUE)
+            {
+                return (null, null);
+            }
+
+            try
+            {
+                var deviceInfoData = CreateDeviceInfoData();
+                bool opened = NativeMethods.SetupDiOpenDeviceInfo(
+                    deviceInfoSet, instanceId, IntPtr.Zero, 0, ref deviceInfoData);
+
+                if (!opened)
+                {
+                    return (null, null);
+                }
+
+                string description = GetBusReportedDeviceDescription(deviceInfoSet, ref deviceInfoData)
+                                      ?? GetDeviceDescription(deviceInfoSet, ref deviceInfoData);
+                string manufacturer = GetDeviceManufacturer(deviceInfoSet, ref deviceInfoData);
+
+                return (string.IsNullOrWhiteSpace(description) ? null : description, manufacturer);
+            }
+            catch
+            {
+                return (null, null);
+            }
+            finally
+            {
+                NativeMethods.SetupDiDestroyDeviceInfoList(deviceInfoSet);
+            }
+        }
+
         private class DeviceInfo
         {
             public string Path { get; set; }
@@ -128,9 +174,51 @@ namespace DS4Windows
                     {
                         deviceInterfaceIndex++;
                         var devicePath = GetDevicePath(deviceInfoSet, deviceInterfaceData);
+                        var parent = GetDeviceParent(deviceInfoSet, ref deviceInfoData);
+
                         var description = GetBusReportedDeviceDescription(deviceInfoSet, ref deviceInfoData) ?? 
                                           GetDeviceDescription(deviceInfoSet, ref deviceInfoData);
-                        var parent = GetDeviceParent(deviceInfoSet, ref deviceInfoData);
+                        var manufacturer = GetDeviceManufacturer(deviceInfoSet, ref deviceInfoData);
+
+                        // The generic Windows HID class driver frequently reports
+                        // interface-level devices as just "HID-compliant game
+                        // controller" - the real product name (e.g. "DualSense
+                        // Edge Wireless Controller") lives on the PARENT device
+                        // node (the actual USB/Bluetooth composite device), not
+                        // on this HID sub-interface. The real HidHide client
+                        // reads the name from there, which is why its list shows
+                        // proper names while a naive per-interface query doesn't.
+                        // Only bother walking up if what we already have looks
+                        // like the generic fallback string, since that's the
+                        // specific case this needs to fix.
+                        bool looksGeneric = string.IsNullOrWhiteSpace(description) ||
+                            description.IndexOf("HID-compliant", StringComparison.OrdinalIgnoreCase) >= 0;
+
+                        if (looksGeneric && !string.IsNullOrWhiteSpace(parent))
+                        {
+                            var parentInfo = GetDeviceDescriptionFromInstanceId(parent);
+                            if (parentInfo.description != null)
+                            {
+                                description = parentInfo.description;
+                                if (string.IsNullOrWhiteSpace(manufacturer))
+                                {
+                                    manufacturer = parentInfo.manufacturer;
+                                }
+                            }
+                        }
+
+                        // HidHide's own client prefixes the device name with
+                        // its manufacturer (e.g. "Sony Interactive
+                        // Entertainment Wireless Controller") rather than
+                        // showing just the bare product name - match that
+                        // here so device names look the same as they do in
+                        // HidHide directly.
+                        if (!string.IsNullOrWhiteSpace(manufacturer) && !string.IsNullOrWhiteSpace(description) &&
+                            !description.StartsWith(manufacturer, StringComparison.OrdinalIgnoreCase))
+                        {
+                            description = $"{manufacturer} {description}";
+                        }
+
                         devices.Add(new DeviceInfo { Path = devicePath, Description = description, Parent = parent });
                     }
                 }
@@ -210,6 +298,25 @@ namespace DS4Windows
                 if (_continue) return descriptionBuffer.ToUTF16String();
             }
             return null;
+        }
+
+        private static string GetDeviceManufacturer(IntPtr deviceInfoSet, ref NativeMethods.SP_DEVINFO_DATA devinfoData)
+        {
+            var descriptionBuffer = new byte[1024];
+
+            ulong propertyType = 0;
+            var requiredSize = 0;
+
+            var success = NativeMethods.SetupDiGetDeviceProperty(deviceInfoSet,
+                                                                   ref devinfoData,
+                                                                   ref NativeMethods.DEVPKEY_Device_Manufacturer,
+                                                                   ref propertyType,
+                                                                   descriptionBuffer,
+                                                                   descriptionBuffer.Length,
+                                                                   ref requiredSize,
+                                                                   0);
+
+            return success ? descriptionBuffer.ToUTF16String() : null;
         }
 
         private static string GetDeviceParent(IntPtr deviceInfoSet, ref NativeMethods.SP_DEVINFO_DATA devinfoData)

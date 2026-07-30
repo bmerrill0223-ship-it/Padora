@@ -99,8 +99,6 @@ namespace DS4WinWPF.DS4Forms
             settingsWrapVM = new SettingsViewModel();
             settingsTab.DataContext = settingsWrapVM;
             logvm = new LogViewModel(App.rootHub);
-            //logListView.ItemsSource = logvm.LogItems;
-            logListView.DataContext = logvm;
             lastMsgLb.DataContext = lastLogMsg;
             ProcessPriorityComboBox.ItemsSource = ProcessPriorityClasses;
 
@@ -109,6 +107,7 @@ namespace DS4WinWPF.DS4Forms
 
             StartStopBtn.Content = App.rootHub.running ? Translations.Strings.StopText :
                 Translations.Strings.StartText;
+            UpdateStartStopBtnColor(App.rootHub.running);
 
             conLvViewModel = new ControllerListViewModel(App.rootHub, profileListHolder);
             controllerLV.DataContext = conLvViewModel;
@@ -122,6 +121,12 @@ namespace DS4WinWPF.DS4Forms
             view.Refresh();
 
             trayIconVM = new TrayIconViewModel(App.rootHub, profileListHolder);
+            trayIconVM.RefreshTrayIcon();
+
+            if (System.Windows.Application.Current is App currentApp)
+            {
+                currentApp.ApplyThemeAppIcon();
+            }
 
             // Need to define before calling TaskbarIcon.ForceCreate
             notifyIcon.DataContext = trayIconVM;
@@ -167,6 +172,8 @@ namespace DS4WinWPF.DS4Forms
             slotManControl.SetupDataContext(controlService: App.rootHub,
                 App.rootHub.OutputslotMan);
 
+            deviceOptionsControl.SetupDataContext(App.rootHub.DeviceOptions, App.rootHub);
+
             SetupEvents();
 
             // Don't tie timers to main thread
@@ -209,32 +216,9 @@ namespace DS4WinWPF.DS4Forms
 #if !BETA_VERSION
             tempTask = Task.Delay(100).ContinueWith(_ =>
             {
-                int checkwhen = Global.CheckWhen;
-                if (checkwhen > 0 && DateTime.Now >= Global.LastChecked + TimeSpan.FromHours(checkwhen))
-                {
-                    try
-                    {
-                        if (Changelog.CheckNewerVersionExists(out var version, false))
-                        {
-                            DisplayUpdaterWindow(version.ToString());
-                        }
-                    }
-                    catch
-                    {
-                        Dispatcher.Invoke(() => MessageBox.Show(Strings.FailedToRetrieveLatestVersion, "DS4Windows Updater"));
-                        // bubble the exception up to allow to see what's wrong in the log
-                        throw;
-                    }
-
-                    Global.LastChecked = DateTime.Now;
-                }
-
-                // Check if main window closing was requested from app update.
-                // Quit task early
-                //if (contextclose)
-                //{
-                //    return;
-                //}
+                // Update checking disabled for this build. This app is a
+                // customized fork; automatic updates would overwrite the
+                // custom branding with the upstream project.
             });
 #endif
             Util.LogAssistBackgroundTask(tempTask);
@@ -246,6 +230,7 @@ namespace DS4WinWPF.DS4Forms
             Dispatcher.Invoke(() =>
             {
                 var updaterWin = new UpdaterWindow(version);
+                updaterWin.Owner = this;
                 updaterWin.ShowDialog();
                 result = updaterWin.Result;
             });
@@ -306,6 +291,7 @@ namespace DS4WinWPF.DS4Forms
                 Dispatcher.Invoke(() =>
                 {
                     UpdaterWindow updaterWin = new UpdaterWindow(newversion);
+                    updaterWin.Owner = this;
                     updaterWin.ShowDialog();
                     result = updaterWin.Result;
                 });
@@ -410,7 +396,6 @@ namespace DS4WinWPF.DS4Forms
             conLvViewModel.ControllerCol.CollectionChanged += ControllerCol_CollectionChanged;
             AppLogger.TrayIconLog += ShowNotification;
             AppLogger.GuiLog += UpdateLastStatusMessage;
-            logvm.LogItems.CollectionChanged += LogItems_CollectionChanged;
             App.rootHub.Debug += UpdateLastStatusMessage;
             trayIconVM.RequestShutdown += TrayIconVM_RequestShutdown;
             trayIconVM.ProfileSelected += TrayIconVM_ProfileSelected;
@@ -419,11 +404,11 @@ namespace DS4WinWPF.DS4Forms
             trayIconVM.RequestServiceChange += TrayIconVM_RequestServiceChange;
             settingsWrapVM.IconChoiceIndexChanged += SettingsWrapVM_IconChoiceIndexChanged;
             settingsWrapVM.AppChoiceIndexChanged += SettingsWrapVM_AppChoiceIndexChanged;
+            settingsWrapVM.ThemeColorModeIndexChanged += SettingsWrapVM_ThemeColorModeIndexChanged;
 
             autoProfControl.AutoDebugChanged += AutoProfControl_AutoDebugChanged;
             autoprofileChecker.RequestServiceChange += AutoprofileChecker_RequestServiceChange;
             autoProfileHolder.AutoProfileColl.CollectionChanged += AutoProfileColl_CollectionChanged;
-            //autoProfControl.AutoProfVM.AutoProfileSystemChange += AutoProfVM_AutoProfileSystemChange;
             mainWinVM.FullTabsEnabledChanged += MainWinVM_FullTabsEnabledChanged;
 
             bool wmiConnected = false;
@@ -466,6 +451,13 @@ Suspend support not enabled.", true);
             trayIconVM.PopulateContextMenu();
         }
 
+        private void SettingsWrapVM_ThemeColorModeIndexChanged(object sender, EventArgs e)
+        {
+            App current = App.Current as App;
+            current.ApplyThemeColor();
+            current.ApplyThemeAppIcon();
+        }
+
         private void SettingsWrapVM_IconChoiceIndexChanged(object sender, EventArgs e)
         {
             trayIconVM.IconSource = Global.iconChoiceResources[Global.UseIconChoice];
@@ -479,22 +471,6 @@ Suspend support not enabled.", true);
         private void TrayIconVM_RequestServiceChange(object sender, EventArgs e)
         {
             ChangeService();
-        }
-
-        private void LogItems_CollectionChanged(object sender,
-            System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
-        {
-            if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Add)
-            {
-                Dispatcher.BeginInvoke((Action)(() =>
-                {
-                    int count = logListView.Items.Count;
-                    if (count > 0)
-                    {
-                        logListView.ScrollIntoView(logvm.LogItems[count - 1]);
-                    }
-                }));
-            }
         }
 
         private void ControlServiceStarted(object sender, EventArgs e)
@@ -829,6 +805,7 @@ Suspend support not enabled.", true);
                 {
                     StartStopBtn.Content = Translations.Strings.StartText;
                 }
+                UpdateStartStopBtnColor(service.running);
 
                 StartStopBtn.IsEnabled = true;
                 slotManControl.IsEnabled = service.running;
@@ -842,9 +819,56 @@ Suspend support not enabled.", true);
             aboutWin.ShowDialog();
         }
 
+        private void MobileBtn_Click(object sender, RoutedEventArgs e)
+        {
+            // Reuse whichever profile is already loaded, if a Profile
+            // Editor is already open - same VM the desktop UI is editing,
+            // so remote and desktop are guaranteed to be looking at the
+            // same profile.
+            if (editor == null)
+            {
+                // No editor open yet - load one for whichever controller
+                // row is currently selected (profile editing is done from
+                // the Profiles screen; the Controllers tab no longer has
+                // its own per-row Edit button).
+                CompositeDeviceModel item = conLvViewModel.CurrentItem;
+                if (item == null || item.SelectedIndex == -1)
+                {
+                    MessageBox.Show("No controller is currently selected to show Remote Control for.",
+                        "Remote Control", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                int idx = controllerLV.SelectedIndex >= 0 ? controllerLV.SelectedIndex : 0;
+                ProfileEntity entity = profileListHolder.ProfileListCol[item.SelectedIndex];
+                ShowProfileEditor(idx, entity);
+                mainTabCon.SelectedIndex = 1;
+            }
+
+            if (editor?.ProfileSettingsVM == null)
+            {
+                MessageBox.Show("Couldn't determine which profile is currently loaded.",
+                    "Remote Control", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var remoteWindow = new RemoteControlWindow(editor.ProfileSettingsVM, editor.ApplyFromExternal)
+            {
+                Owner = this,
+            };
+            remoteWindow.ShowDialog();
+        }
+
         private void StartStopBtn_Click(object sender, RoutedEventArgs e)
         {
             ChangeService();
+        }
+
+        private void UpdateStartStopBtnColor(bool running)
+        {
+            StartStopBtn.Background = running
+                ? new SolidColorBrush(Color.FromRgb(0xE0, 0x30, 0x30))   // red = Stop
+                : new SolidColorBrush(Color.FromRgb(0x2E, 0xA0, 0x43));  // green = Start
         }
 
         public async void ChangeService()
@@ -864,24 +888,6 @@ Suspend support not enabled.", true);
             // Log exceptions that might occur
             Util.LogAssistBackgroundTask(serviceTask);
             await serviceTask;
-        }
-
-        private void LogListView_MouseDoubleClick(object sender, MouseButtonEventArgs e)
-        {
-            int idx = logListView.SelectedIndex;
-            if (idx > -1)
-            {
-                LogItem temp = logvm.LogItems[idx];
-                LogMessageDisplay msgBox = new LogMessageDisplay(temp.Message);
-                msgBox.Owner = this;
-                msgBox.ShowDialog();
-                //MessageBox.Show(temp.Message, "Log");
-            }
-        }
-
-        private void ClearLogBtn_Click(object sender, RoutedEventArgs e)
-        {
-            logvm.LogItems.Clear();
         }
 
         private void MainTabCon_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -923,22 +929,6 @@ Suspend support not enabled.", true);
             if (item != null)
             {
                 item.RequestDisconnect();
-            }
-        }
-
-        private void ExportLogBtn_Click(object sender, RoutedEventArgs e)
-        {
-            SaveFileDialog dialog = new SaveFileDialog();
-            dialog.AddExtension = true;
-            dialog.DefaultExt = ".txt";
-            dialog.Filter = "Text Documents (*.txt)|*.txt";
-            dialog.Title = "Select Export File";
-            // TODO: Expose config dir
-            dialog.InitialDirectory = Global.appdatapath;
-            if (dialog.ShowDialog() == true)
-            {
-                LogWriter logWriter = new LogWriter(dialog.FileName, logvm.LogItems.ToList());
-                logWriter.Process();
             }
         }
 
@@ -1025,6 +1015,8 @@ Suspend support not enabled.", true);
                     return;
                 }
             }
+
+            deviceOptionsControl.SaveControllerConfigs();
         }
 
         private void MainDS4Window_Closed(object sender, EventArgs e)
@@ -1047,6 +1039,8 @@ Suspend support not enabled.", true);
         protected override void OnSourceInitialized(EventArgs e)
         {
             base.OnSourceInitialized(e);
+
+            ((App)Application.Current).ApplyTitleBarTheme(Global.UseCurrentTheme);
 
             if (!Global.firstRun)
             {
@@ -1361,51 +1355,6 @@ Suspend support not enabled.", true);
             }
         }
 
-        private void ProfEditSBtn_Click(object sender, RoutedEventArgs e)
-        {
-            Control temp = sender as Control;
-            int idx = Convert.ToInt32(temp.Tag);
-            controllerLV.SelectedIndex = idx;
-            CompositeDeviceModel item = conLvViewModel.CurrentItem;
-
-            if (item != null && item.SelectedIndex != -1)
-            {
-                ProfileEntity entity = profileListHolder.ProfileListCol[item.SelectedIndex];
-                ShowProfileEditor(idx, entity);
-                mainTabCon.SelectedIndex = 1;
-            }
-        }
-
-        private void NewProfBtn_Click(object sender, RoutedEventArgs e)
-        {
-            Control temp = sender as Control;
-            int idx = Convert.ToInt32(temp.Tag);
-            controllerLV.SelectedIndex = idx;
-            ShowProfileEditor(idx, null);
-            mainTabCon.SelectedIndex = 1;
-            //controllerLV.Focus();
-        }
-
-        // Ex Mode Re-Enable
-        private async void HideDS4ContCk_Click(object sender, RoutedEventArgs e)
-        {
-            StartStopBtn.IsEnabled = false;
-            //bool checkStatus = hideDS4ContCk.IsChecked == true;
-            hideDS4ContCk.IsEnabled = false;
-            Task serviceTask = Task.Run(() =>
-            {
-                App.rootHub.Stop();
-                App.rootHub.Start();
-            });
-
-            // Log exceptions that might occur
-            Util.LogAssistBackgroundTask(serviceTask);
-            await serviceTask;
-
-            hideDS4ContCk.IsEnabled = true;
-            StartStopBtn.IsEnabled = true;
-        }
-
         private void UseOscServerCk_Click(object sender, RoutedEventArgs e)
         {
             bool status = useOscServerCk.IsChecked == true;
@@ -1488,22 +1437,8 @@ Suspend support not enabled.", true);
 
         private void CheckUpdatesBtn_Click(object sender, RoutedEventArgs e)
         {
-            Task.Run(() =>
-            {
-                try
-                {
-                    if (Changelog.CheckNewerVersionExists(out var version, false))
-                        DisplayUpdaterWindow(version.ToString());
-                    else
-                        Dispatcher.Invoke(() => MessageBox.Show(Properties.Resources.UpToDate, "DS4Windows Updater"));
-                }
-                catch
-                {
-                    Dispatcher.Invoke(() => MessageBox.Show(Strings.FailedToRetrieveLatestVersion, "DS4Windows Updater"));
-                    // bubble the exception up to allow to see what's wrong in the log
-                    throw;
-                }
-            });
+            // Update checking disabled for this build.
+            MessageBox.Show("Update checking is disabled in this build.", "Padora");
         }
 
         private void ImportProfBtn_Click(object sender, RoutedEventArgs e)
@@ -1768,13 +1703,6 @@ Suspend support not enabled.", true);
             }
         }
 
-        private void FakeExeNameExplainBtn_Click(object sender, RoutedEventArgs e)
-        {
-            string message = Translations.Strings.CustomExeNameInfo;
-            MessageBox.Show(message, "Custom Exe Name Info", MessageBoxButton.OK,
-                MessageBoxImage.Information);
-        }
-
         private void XinputCheckerBtn_Click(object sender, RoutedEventArgs e)
         {
             string path = System.IO.Path.Combine(Global.exedirpath, "Tools",
@@ -1790,19 +1718,11 @@ Suspend support not enabled.", true);
             }
         }
 
-        private void ChecklogViewBtn_Click(object sender, RoutedEventArgs e)
+        private void LogBtn_Click(object sender, RoutedEventArgs e)
         {
-            ChangelogWindow changelogWin = new ChangelogWindow();
-            changelogWin.ShowDialog();
-        }
-
-        private void DeviceOptionSettingsBtn_Click(object sender, RoutedEventArgs e)
-        {
-            ControllerRegisterOptionsWindow optsWindow =
-                new ControllerRegisterOptionsWindow(Program.rootHub.DeviceOptions, Program.rootHub);
-
-            optsWindow.Owner = this;
-            optsWindow.Show();
+            LogWindow logWin = new LogWindow(logvm);
+            logWin.Owner = this;
+            logWin.ShowDialog();
         }
 
         private void RenameProfBtn_Click(object sender, RoutedEventArgs e)

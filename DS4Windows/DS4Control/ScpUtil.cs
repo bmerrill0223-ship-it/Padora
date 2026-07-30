@@ -591,11 +591,17 @@ namespace DS4Windows
         public static string appdatapath;
         public static bool firstRun = false;
         public static bool multisavespots = false;
-        public static string appDataPpath = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData) + "\\DS4Windows";
-        public static string localAppDataPpath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DS4Windows");
+        public static string appDataPpath = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData) + "\\Padora";
+        public static string localAppDataPpath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Padora");
         public static bool runHotPlug = false;
         public static string[] tempprofilename = new string[TEST_PROFILE_ITEM_COUNT] { string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty };
         public static bool[] useTempProfile = new bool[TEST_PROFILE_ITEM_COUNT] { false, false, false, false, false, false, false, false, false };
+
+        // ── Precision Tuner — one settings + processor per controller slot ───
+        public static DS4WinWPF.DS4Forms.PrecisionTunerSettings[] PrecisionTunerSettingsArray =
+            new DS4WinWPF.DS4Forms.PrecisionTunerSettings[TEST_PROFILE_ITEM_COUNT];
+        public static DS4WinWPF.DS4Forms.PrecisionTunerProcessor[] PrecisionTunerProcessors =
+            new DS4WinWPF.DS4Forms.PrecisionTunerProcessor[TEST_PROFILE_ITEM_COUNT];
         public static bool[] tempprofileDistance = new bool[TEST_PROFILE_ITEM_COUNT] { false, false, false, false, false, false, false, false, false };
         public static bool[] useDInputOnly = new bool[TEST_PROFILE_ITEM_COUNT] { true, true, true, true, true, true, true, true, true };
         public static bool[] linkedProfileCheck = new bool[MAX_DS4_CONTROLLER_COUNT] { false, false, false, false, false, false, false, false };
@@ -640,8 +646,8 @@ namespace DS4Windows
 
         public const int CONFIG_VERSION = 5;
         public const int APP_CONFIG_VERSION = 2;
-        public const string ASSEMBLY_RESOURCE_PREFIX = "pack://application:,,,/DS4Windows;";
-        public const string RESOURCES_PREFIX = "/DS4Windows;component/Resources";
+        public const string ASSEMBLY_RESOURCE_PREFIX = "pack://application:,,,/Padora;";
+        public const string RESOURCES_PREFIX = "/Padora;component/Resources";
         // Need to add additional probing path in code starting with .NET 6.
         public const string PROBING_PATH = "Lang";
         public const string LANGUAGE_ASSEMBLY_NAME = "DS4Windows.resources.dll";
@@ -930,11 +936,11 @@ namespace DS4Windows
 
         public static Dictionary<TrayIconChoice, string> iconChoiceResources = new Dictionary<TrayIconChoice, string>
         {
-            [TrayIconChoice.Default] = $"{Global.RESOURCES_PREFIX}/DS4W.ico",
-            [TrayIconChoice.Colored] = $"{Global.RESOURCES_PREFIX}/DS4W.ico",
-            [TrayIconChoice.White] = $"{Global.RESOURCES_PREFIX}/DS4W - White.ico",
-            [TrayIconChoice.Black] = $"{Global.RESOURCES_PREFIX}/DS4W - Black.ico",
-            [TrayIconChoice.Battery] = $"{RESOURCES_PREFIX}/DS4W.ico"
+            [TrayIconChoice.Default] = $"{Global.RESOURCES_PREFIX}/P0VW.ico",
+            [TrayIconChoice.Colored] = $"{Global.RESOURCES_PREFIX}/P0VW.ico",
+            [TrayIconChoice.White] = $"{Global.RESOURCES_PREFIX}/P0VW.ico",
+            [TrayIconChoice.Black] = $"{Global.RESOURCES_PREFIX}/P0VW.ico",
+            [TrayIconChoice.Battery] = $"{RESOURCES_PREFIX}/P0VW.ico"
         };
 
         public static void SaveWhere(string path)
@@ -1414,36 +1420,15 @@ namespace DS4Windows
 
         public static void FindConfigLocation()
         {
-            bool programFolderAutoProfilesExists = File.Exists(Path.Combine(exedirpath, "Auto Profiles.xml"));
-            bool appDataAutoProfilesExists = File.Exists(Path.Combine(appDataPpath, "Auto Profiles.xml"));
-            //bool localAppDataAutoProfilesExists = File.Exists(Path.Combine(localAppDataPpath, "Auto Profiles.xml"));
-            //bool systemAppConfigExists = appDataAutoProfilesExists || localAppDataAutoProfilesExists;
-            bool systemAppConfigExists = appDataAutoProfilesExists;
-            bool isSameFolder = appDataAutoProfilesExists && exedirpath == appDataPpath;
-
-            if (programFolderAutoProfilesExists && appDataAutoProfilesExists &&
-                !isSameFolder)
-            {
-                Global.firstRun = true;
-                Global.multisavespots = true;
-            }
-            else if (programFolderAutoProfilesExists)
-            {
-                SaveWhere(exedirpath);
-            }
-            //else if (localAppDataAutoProfilesExists)
-            //{
-            //    SaveWhere(localAppDataPpath);
-            //}
-            else if (appDataAutoProfilesExists)
-            {
-                SaveWhere(appDataPpath);
-            }
-            else if (!programFolderAutoProfilesExists && !appDataAutoProfilesExists)
-            {
-                Global.firstRun = true;
-                Global.multisavespots = false;
-            }
+            // Always save to %appdata%\Padora - no portable/program-folder
+            // option, no prompt, no choice for the user. This keeps every
+            // config file (profiles, actions, Precision Tuner data, themes,
+            // etc.) in one place that's safe from an in-place auto-update
+            // overwriting the install folder, and it means first launch
+            // never has to ask "where should this go?".
+            Global.multisavespots = false;
+            Global.firstRun = !File.Exists(Path.Combine(appDataPpath, "Auto Profiles.xml"));
+            SaveWhere(appDataPpath);
         }
 
         public static void SetCulture(string culture)
@@ -1600,7 +1585,11 @@ namespace DS4Windows
 
         public static bool getUseExclusiveMode()
         {
-            return m_Config.useExclusiveMode;
+            // "Hide DS4 Controller" (exclusive mode) removed - it has had
+            // long-standing issues and is no longer exposed in the UI.
+            // Hardcoded off rather than ripping out the underlying plumbing
+            // in DS4Devices/ControlService.
+            return false;
         }
         public static DateTime LastChecked
         {
@@ -1902,6 +1891,82 @@ namespace DS4Windows
             get => m_Config.useCurrentTheme;
             set => m_Config.useCurrentTheme = value;
         }
+
+        // 0 = Default, 1 = Red, 2 = Pink, 3 = Green
+        public static int ThemeColorModeIndex
+        {
+            get => m_Config.themeColorModeIndex;
+            set => m_Config.themeColorModeIndex = value;
+        }
+
+        // The app's built-in default accent color (#5330F2).
+        private static readonly System.Windows.Media.Color defaultAccentColorMedia =
+            System.Windows.Media.Color.FromRgb(0x53, 0x30, 0xF2);
+        private static readonly System.Windows.Media.Color redAccentColorMedia =
+            System.Windows.Media.Color.FromRgb(0xD4, 0x2F, 0x2F);
+        private static readonly System.Windows.Media.Color pinkAccentColorMedia =
+            System.Windows.Media.Color.FromRgb(0xCB, 0x2F, 0xD4);
+        private static readonly System.Windows.Media.Color greenAccentColorMedia =
+            System.Windows.Media.Color.FromRgb(0x4A, 0x91, 0x18);
+
+        // The accent color (used for AccentColor UI resource and, when set,
+        // the controller lightbar) that corresponds to the current preset
+        // picked from the Theme Color dropdown. No free-form picker anymore -
+        // just the four fixed presets below.
+        public static System.Windows.Media.Color ThemeColorMedia
+        {
+            get
+            {
+                switch (ThemeColorModeIndex)
+                {
+                    case 1: return redAccentColorMedia;
+                    case 2: return pinkAccentColorMedia;
+                    case 3: return greenAccentColorMedia;
+                    default: return defaultAccentColorMedia;
+                }
+            }
+        }
+
+        private static readonly DS4Windows.DS4Color defaultAccentDS4Color = new DS4Windows.DS4Color(0x53, 0x30, 0xF2);
+        private static readonly DS4Windows.DS4Color redAccentDS4Color = new DS4Windows.DS4Color(0xD4, 0x2F, 0x2F);
+        private static readonly DS4Windows.DS4Color pinkAccentDS4Color = new DS4Windows.DS4Color(0xCB, 0x2F, 0xD4);
+        private static readonly DS4Windows.DS4Color greenAccentDS4Color = new DS4Windows.DS4Color(0x4A, 0x91, 0x18);
+
+        // Lightbar-facing accent color: mirrors whichever preset is currently
+        // selected in the Theme Color dropdown.
+        public static DS4Windows.DS4Color ThemeColor
+        {
+            get
+            {
+                switch (ThemeColorModeIndex)
+                {
+                    case 1: return redAccentDS4Color;
+                    case 2: return pinkAccentDS4Color;
+                    case 3: return greenAccentDS4Color;
+                    default: return defaultAccentDS4Color;
+                }
+            }
+        }
+
+        // Main app icon (window/taskbar icon - NOT the tray icon) resource
+        // path per Theme Color preset. Default keeps the built-in app icon;
+        // Red/Pink/Green point at the matching pre-made .ico in Resources.
+        public static Dictionary<int, string> ThemeAppIconResources = new Dictionary<int, string>
+        {
+            [0] = $"{RESOURCES_PREFIX}/P0V.ico",
+            [1] = $"{RESOURCES_PREFIX}/red.ico",
+            [2] = $"{RESOURCES_PREFIX}/pink.ico",
+            [3] = $"{RESOURCES_PREFIX}/green.ico",
+        };
+
+        public static string CurrentThemeAppIconPath =>
+            ThemeAppIconResources.TryGetValue(ThemeColorModeIndex, out string path)
+                ? path
+                : ThemeAppIconResources[0];
+
+        // Tray icon shown when no controller is currently connected.
+        public static string DisconnectedControllerIconPath =>
+            $"{RESOURCES_PREFIX}/disconnected-controlller.ico";
 
         public static bool UseCustomSteamFolder
         {
@@ -3803,10 +3868,10 @@ namespace DS4Windows
           new int[1] { DEFAULT_TOUCH_DIS_INVERT_TRIGGER }, new int[1] { DEFAULT_TOUCH_DIS_INVERT_TRIGGER}, new int[1] { DEFAULT_TOUCH_DIS_INVERT_TRIGGER } };
         public Boolean useExclusiveMode = false; // Re-enable Ex Mode
 
-        public const int DEFAULT_FORM_WIDTH = 782;
+        public const int DEFAULT_FORM_WIDTH = 930;
         public int formWidth = DEFAULT_FORM_WIDTH;
 
-        public const int DEFAULT_FORM_HEIGHT = 550;
+        public const int DEFAULT_FORM_HEIGHT = 493;
         public int formHeight = DEFAULT_FORM_HEIGHT;
         public int formLocationX = 0;
         public int formLocationY = 0;
@@ -3884,6 +3949,7 @@ namespace DS4Windows
         public bool useCustomSteamFolder;
         public string customSteamFolder;
         public AppThemeChoice useCurrentTheme;
+        public int themeColorModeIndex;
         public string fakeExeFileName = string.Empty;
         public string absDisplayEDID = string.Empty;
 
@@ -8036,6 +8102,14 @@ namespace DS4Windows
                     }
                     catch { missingSetting = true; useCurrentTheme = AppThemeChoice.Default; }
 
+                    try
+                    {
+                        Item = m_Xdoc.SelectSingleNode("/Profile/ThemeColorModeIndex");
+                        int.TryParse(Item.InnerText, out int temp);
+                        themeColorModeIndex = temp;
+                    }
+                    catch { missingSetting = true; themeColorModeIndex = 0; }
+
                     try { Item = m_Xdoc.SelectSingleNode("/Profile/UseOSCServer"); Boolean.TryParse(Item.InnerText, out useOSCServ); }
                     catch { missingSetting = true; }
                     try { Item = m_Xdoc.SelectSingleNode("/Profile/OSCServerPort"); int temp; int.TryParse(Item.InnerText, out temp); oscServPort = Math.Min(Math.Max(temp, 1024), 65535); }
@@ -8349,6 +8423,7 @@ namespace DS4Windows
             XmlNode xmlFlashWhenLateAt = m_Xdoc.CreateNode(XmlNodeType.Element, "FlashWhenLateAt", null); xmlFlashWhenLateAt.InnerText = flashWhenLateAt.ToString(); rootElement.AppendChild(xmlFlashWhenLateAt);
             XmlNode xmlAppIconChoice = m_Xdoc.CreateNode(XmlNodeType.Element, "AppIcon", null); xmlAppIconChoice.InnerText = useIconChoice.ToString(); rootElement.AppendChild(xmlAppIconChoice);
             XmlNode xmlAppThemeChoice = m_Xdoc.CreateNode(XmlNodeType.Element, "AppTheme", null); xmlAppThemeChoice.InnerText = useCurrentTheme.ToString(); rootElement.AppendChild(xmlAppThemeChoice);
+            XmlNode xmlThemeColorModeIndex = m_Xdoc.CreateNode(XmlNodeType.Element, "ThemeColorModeIndex", null); xmlThemeColorModeIndex.InnerText = themeColorModeIndex.ToString(); rootElement.AppendChild(xmlThemeColorModeIndex);
             XmlNode xmlUseOSCServ = m_Xdoc.CreateNode(XmlNodeType.Element, "UseOSCServer", null); xmlUseOSCServ.InnerText = useOSCServ.ToString(); rootElement.AppendChild(xmlUseOSCServ);
             XmlNode xmlOSCServPort = m_Xdoc.CreateNode(XmlNodeType.Element, "OSCServerPort", null); xmlOSCServPort.InnerText = oscServPort.ToString(); rootElement.AppendChild(xmlOSCServPort);
             XmlNode xmlInterpretingOscMonitoring = m_Xdoc.CreateNode(XmlNodeType.Element, "InterpretingOscMonitoring", null); xmlInterpretingOscMonitoring.InnerText = interpretingOscMonitoring.ToString(); rootElement.AppendChild(xmlInterpretingOscMonitoring);

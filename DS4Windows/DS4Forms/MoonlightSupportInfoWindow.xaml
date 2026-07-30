@@ -1,0 +1,97 @@
+<Window x:Class="DS4WinWPF.DS4Forms.MoonlightSupportInfoWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        mc:Ignorable="d"
+        Title="Moonlight Virtual Controller Support"
+        Height="520" Width="560"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="CanResize"
+        MinHeight="380" MinWidth="440"
+        ShowInTaskbar="False"
+        Style="{DynamicResource WindowStyle}">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <TextBlock Text="Moonlight Virtual Controller Support"
+                           FontSize="18" FontWeight="Bold" Margin="0,0,0,4"
+                           TextWrapping="Wrap"/>
+                <TextBlock TextWrapping="Wrap" Margin="0,0,0,12">
+                    Moonlight virtual controller is supported from version 3.7.0 up.
+                    You can enable it in Settings → Device Options → Moonlight Support.
+                </TextBlock>
+
+                <TextBlock Text="Support Modes" FontSize="15" FontWeight="Bold" Margin="0,4,0,6"/>
+
+                <Border Background="#22FFFFFF" CornerRadius="4" Padding="10" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Text="Simple Support" FontWeight="SemiBold" FontSize="13.5" Margin="0,0,0,4"/>
+                        <TextBlock TextWrapping="Wrap" Margin="0,0,0,8">
+                            Not selecting Advanced Support means you're using the simple
+                            implementation of the support, which should be sufficient for
+                            most users.
+                        </TextBlock>
+
+                        <TextBlock Text="Technicalities" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                        <TextBlock TextWrapping="Wrap" Margin="0,0,0,8">
+                            When a new controller is detected, it's checked for being virtual.
+                            Normally, if it's detected that it's a virtual device, it simply
+                            wouldn't be added to the controllers list. However, this behavior
+                            makes detection of the Moonlight virtual controller impossible.
+                            To counteract this, this support mode makes all devices with a
+                            matching Vendor and Product ID skip the check.
+                        </TextBlock>
+
+                        <TextBlock Text="When to Use It" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                        <TextBlock TextWrapping="Wrap">
+                            If you can connect both physical and virtual controllers and all
+                            the behavior is as usual.
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="#22FFFFFF" CornerRadius="4" Padding="10">
+                    <StackPanel>
+                        <TextBlock Text="Advanced Support" FontWeight="SemiBold" FontSize="13.5" Margin="0,0,0,4"/>
+                        <TextBlock TextWrapping="Wrap" Margin="0,0,0,8">
+                            This option is meant to counteract a known controller
+                            re-detection issue. This behavior doesn't appear to be consistent
+                            across all machines. Most users should never have to use this
+                            option. It does its work to counteract that issue, but it has its
+                            tradeoffs.
+                        </TextBlock>
+                        <TextBlock TextWrapping="Wrap" Margin="0,0,0,8">
+                            Namely, you cannot connect 2 devices one right after another —
+                            you have to wait 5 seconds after connecting one. Additionally,
+                            sometimes you will have to disconnect a device that's already
+                            connected for the program to detect more controllers.
+                        </TextBlock>
+
+                        <TextBlock Text="Technicalities" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                        <TextBlock TextWrapping="Wrap" Margin="0,0,0,8">
+                            To counteract the issue, a timeout on device detection is used.
+                            For 5 seconds after connecting a controller, any further
+                            detections are skipped.
+                        </TextBlock>
+
+                        <TextBlock Text="When to Use It" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                        <TextBlock TextWrapping="Wrap">
+                            If, when using Simple Support, connecting a single controller
+                            causes the program to start adding multiple devices to the list.
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Button Grid.Row="1" Content="Close" Width="90" Height="28"
+                HorizontalAlignment="Right" Margin="0,12,0,0"
+                Click="CloseBtn_Click" IsCancel="True" IsDefault="True"/>
+    </Grid>
+</Window>

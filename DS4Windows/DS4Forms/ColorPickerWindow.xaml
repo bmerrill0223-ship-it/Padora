@@ -8,7 +8,13 @@
         mc:Ignorable="d"
         Title="ColorPickerWindow" Height="400" Width="300"
         Style="{DynamicResource WindowStyle}">
-    <DockPanel>
+    <DockPanel LastChildFill="True">
+        <Border DockPanel.Dock="Bottom" Padding="10,10,10,10">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="applyColorBtn" Content="Apply" Width="90" Height="28" Margin="0,0,10,0" Click="ApplyColorBtn_Click" />
+                <Button x:Name="saveColorBtn" Content="Save" Width="90" Height="28" Click="SaveColorBtn_Click" />
+            </StackPanel>
+        </Border>
         <xctk:ColorCanvas x:Name="colorPicker" SelectedColorChanged="ColorPicker_SelectedColorChanged" Background="{DynamicResource BackgroundColor}" UsingAlphaChannel="False" />
     </DockPanel>
 </Window>

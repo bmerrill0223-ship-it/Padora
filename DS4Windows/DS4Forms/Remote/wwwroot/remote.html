@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>Padora Remote</title>
+<link rel="stylesheet" href="/remote.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/logo.png" alt="Padora" class="brand-logo" />
+    </div>
+    <div id="connStatus" class="status status--connecting">Connecting…</div>
+  </header>
+
+  <main>
+    <section class="stick-group" data-stick="LS">
+      <h2>Left Stick</h2>
+
+      <div class="control">
+        <div class="control-label">
+          <span>Deadzone</span>
+          <span class="value" id="LSDeadZone-val">0.00</span>
+        </div>
+        <input type="range" id="LSDeadZone" min="0" max="1" step="0.01" />
+      </div>
+
+      <div class="control">
+        <div class="control-label">
+          <span>Max Zone</span>
+          <span class="value" id="LSMaxZone-val">1.00</span>
+        </div>
+        <input type="range" id="LSMaxZone" min="0" max="1" step="0.01" />
+      </div>
+
+      <div class="control">
+        <div class="control-label">
+          <span>Anti-Deadzone</span>
+          <span class="value" id="LSAntiDeadZone-val">0</span>
+        </div>
+        <input type="range" id="LSAntiDeadZone" min="0" max="1" step="0.01" />
+      </div>
+
+      <div class="control">
+        <div class="control-label">
+          <span>Max Output</span>
+          <span class="value" id="LSMaxOutput-val">1.00</span>
+        </div>
+        <input type="range" id="LSMaxOutput" min="0" max="1" step="0.01" />
+      </div>
+
+      <div class="control">
+        <div class="control-label">
+          <span>Vertical Scale</span>
+          <span class="value" id="LSVerticalScale-val">1.00</span>
+        </div>
+        <input type="range" id="LSVerticalScale" min="0" max="4" step="0.01" />
+      </div>
+
+      <div class="control">
+        <div class="control-label">
+          <span>Sensitivity</span>
+          <span class="value" id="LSSens-val">1.00</span>
+        </div>
+        <input type="range" id="LSSens" min="0.1" max="5" step="0.01" />
+      </div>
+
+      <div class="control">
+        <div class="control-label"><span>Output Curve</span></div>
+        <select id="LSOutputCurveIndex">
+          <option value="0">Linear</option>
+          <option value="1">Enhanced Precision</option>
+          <option value="2">Quadratic</option>
+          <option value="3">Cubic</option>
+          <option value="4">Easeout Quad</option>
+          <option value="5">Easeout Cubic</option>
+          <option value="6">Custom</option>
+        </select>
+      </div>
+    </section>
+
+    <section class="stick-group" data-stick="RS">
+      <h2>Right Stick</h2>
+
+      <div class="control">
+        <div class="control-label">
+          <span>Deadzone</span>
+          <span class="value" id="RSDeadZone-val">0.00</span>
+        </div>
+        <input type="range" id="RSDeadZone" min="0" max="1" step="0.01" />
+      </div>
+
+      <div class="control">
+        <div class="control-label">
+          <span>Anti-Deadzone</span>
+          <span class="value" id="RSAntiDeadZone-val">0</span>
+        </div>
+        <input type="range" id="RSAntiDeadZone" min="0" max="1" step="0.01" />
+      </div>
+
+      <div class="control">
+        <div class="control-label">
+          <span>Max Zone</span>
+          <span class="value" id="RSMaxZone-val">1.00</span>
+        </div>
+        <input type="range" id="RSMaxZone" min="0" max="1" step="0.01" />
+      </div>
+
+      <div class="control">
+        <div class="control-label">
+          <span>Max Output</span>
+          <span class="value" id="RSMaxOutput-val">1.00</span>
+        </div>
+        <input type="range" id="RSMaxOutput" min="0" max="1" step="0.01" />
+      </div>
+
+      <div class="control">
+        <div class="control-label">
+          <span>Vertical Scale</span>
+          <span class="value" id="RSVerticalScale-val">1.00</span>
+        </div>
+        <input type="range" id="RSVerticalScale" min="0" max="4" step="0.01" />
+      </div>
+
+      <div class="control">
+        <div class="control-label">
+          <span>Sensitivity</span>
+          <span class="value" id="RSSens-val">1.00</span>
+        </div>
+        <input type="range" id="RSSens" min="0.1" max="5" step="0.01" />
+      </div>
+
+      <div class="control">
+        <div class="control-label"><span>Output Curve</span></div>
+        <select id="RSOutputCurveIndex">
+          <option value="0">Linear</option>
+          <option value="1">Enhanced Precision</option>
+          <option value="2">Quadratic</option>
+          <option value="3">Cubic</option>
+          <option value="4">Easeout Quad</option>
+          <option value="5">Easeout Cubic</option>
+          <option value="6">Custom</option>
+        </select>
+      </div>
+    </section>
+
+    <button type="button" id="applyProfileBtn" class="apply-btn save-btn">Save</button>
+
+    <img src="/tuner.png" alt="Precision Tuner" class="tuner-banner" />
+
+    <button type="button" id="precisionTunerToggleBtn" class="section-toggle-btn" aria-expanded="false" aria-controls="precisionTunerBody">
+      <span id="precisionTunerToggleLabel">Open Settings</span>
+      <span class="section-toggle-chevron">▾</span>
+    </button>
+
+    <div id="precisionTunerBody" class="section-collapsible" hidden>
+
+    <section class="stick-group">
+      <h2>Mapping &amp; Triggers</h2>
+      <div class="control">
+        <div class="control-label"><span>ADS Trigger</span></div>
+        <select id="ADSTriggerButton">
+          <option value="0">L2</option>
+          <option value="1">L1</option>
+        </select>
+      </div>
+      <div class="control">
+        <div class="control-label"><span>Fire Trigger</span></div>
+        <select id="FireTriggerButton">
+          <option value="0">R2</option>
+          <option value="1">R1</option>
+        </select>
+      </div>
+      <div class="control control--row">
+        <label class="toggle" data-target="HairTriggerEnabled">
+          <img src="/off.png" class="switch-img" id="HairTriggerEnabled-img" alt="Hair Trigger toggle" />
+          <input type="checkbox" id="HairTriggerEnabled" class="toggle-input" />
+          <span>Hair Trigger</span>
+        </label>
+      </div>
+      <div class="control">
+        <div class="control-label">
+          <span>Hair Trigger Threshold</span>
+          <span class="value" id="HairTriggerThreshold-val">7</span>
+        </div>
+        <input type="range" id="HairTriggerThreshold" min="1" max="30" step="1" />
+      </div>
+    
+      <button type="button" class="pt-apply-btn" data-pt-section="MappingTriggers">Apply</button>
+    </section>
+
+    <section class="stick-group">
+      <h2>Aim Boost (RS Shake)</h2>
+      <div class="control control--row">
+        <label class="toggle" data-target="RSShakeEnabled">
+          <img src="/off.png" class="switch-img" id="RSShakeEnabled-img" alt="RS Shake toggle" />
+          <input type="checkbox" id="RSShakeEnabled" class="toggle-input" />
+          <span>Enabled</span>
+        </label>
+      </div>
+      <div class="control">
+        <div class="control-label"><span>Activation</span></div>
+        <select id="RSShakeActivation">
+          <option value="0">Always</option>
+          <option value="1">ADS</option>
+          <option value="2">ADS+Fire</option>
+        </select>
+      </div>
+      <div class="control">
+        <div class="control-label"><span>Pattern</span></div>
+        <select id="RSShakePattern">
+          <option value="0">0. Circular - Uniform circle motion</option>
+          <option value="1">1. Ellipse - Stretched oval loop</option>
+          <option value="2">2. Spiral - Outward spiral growth</option>
+          <option value="3">3. Square - Sharp 4-corner path</option>
+          <option value="4">4. Random - Unpredictable jitter</option>
+          <option value="5">5. Figure-8 - Horizontal 8 loop</option>
+          <option value="6">6. Infinity - Lazy sideways 8</option>
+          <option value="7">7. Pulse - Radius breathing pulse</option>
+          <option value="8">8. Eclipse - Amplitude eclipse wobble</option>
+          <option value="9">9. Helix - Layered spiral twist</option>
+          <option value="10">10. Wave - Horizontal sine pass</option>
+          <option value="11">11. Diamond - Angled diamond path</option>
+        </select>
+      </div>
+      <div class="control">
+        <div class="control-label">
+          <span>Radius</span>
+          <span class="value" id="RSShakeRadius-val">18</span>
+        </div>
+        <input type="range" id="RSShakeRadius" min="5" max="40" step="1" />
+      </div>
+      <div class="control">
+        <div class="control-label">
+          <span>Strength</span>
+          <span class="value" id="RSShakeStrength-val">1.3</span>
+        </div>
+        <input type="range" id="RSShakeStrength" min="0.5" max="3.0" step="0.1" />
+      </div>
+      <div class="control">
+        <div class="control-label">
+          <span>Speed</span>
+          <span class="value" id="RSShakeSpeed-val">15</span>
+        </div>
+        <input type="range" id="RSShakeSpeed" min="5" max="30" step="1" />
+      </div>
+    
+      <button type="button" class="pt-apply-btn" data-pt-section="AimBoostRSShake">Apply</button>
+    </section>
+
+    <section class="stick-group">
+      <h2>LS Shake</h2>
+      <div class="control control--row">
+        <label class="toggle" data-target="LSShakeEnabled">
+          <img src="/off.png" class="switch-img" id="LSShakeEnabled-img" alt="LS Shake toggle" />
+          <input type="checkbox" id="LSShakeEnabled" class="toggle-input" />
+          <span>Enabled</span>
+        </label>
+      </div>
+      <div class="control">
+        <div class="control-label"><span>Activation</span></div>
+        <select id="LSShakeActivation">
+          <option value="0">ADS</option>
+          <option value="1">ADS+Fire</option>
+        </select>
+      </div>
+      <div class="control">
+        <div class="control-label"><span>Pattern</span></div>
+        <select id="LSShakePattern">
+          <option value="0">Micro Jitter</option>
+          <option value="1">Horizontal</option>
+        </select>
+      </div>
+      <div class="control">
+        <div class="control-label">
+          <span>Radius</span>
+          <span class="value" id="LSShakeRadius-val">10</span>
+        </div>
+        <input type="range" id="LSShakeRadius" min="1" max="30" step="1" />
+      </div>
+      <div class="control">
+        <div class="control-label">
+          <span>Strength</span>
+          <span class="value" id="LSShakeStrength-val">1.0</span>
+        </div>
+        <input type="range" id="LSShakeStrength" min="0.1" max="2.0" step="0.1" />
+      </div>
+      <div class="control">
+        <div class="control-label">
+          <span>Speed</span>
+          <span class="value" id="LSShakeSpeed-val">8</span>
+        </div>
+        <input type="range" id="LSShakeSpeed" min="1" max="20" step="1" />
+      </div>
+    
+      <button type="button" class="pt-apply-btn" data-pt-section="LSShake">Apply</button>
+    </section>
+
+    <section class="stick-group">
+      <h2>Hipfire Assist</h2>
+      <div class="control control--row">
+        <label class="toggle" data-target="HipfireEnabled">
+          <img src="/off.png" class="switch-img" id="HipfireEnabled-img" alt="Hipfire toggle" />
+          <input type="checkbox" id="HipfireEnabled" class="toggle-input" />
+          <span>Enabled</span>
+        </label>
+      </div>
+      <div class="control">
+        <div class="control-label"><span>Pattern</span></div>
+        <select id="HipfirePattern">
+          <option value="0">Micro Jitter</option>
+          <option value="1">Small Circle</option>
+          <option value="2">Horizontal Sweep</option>
+          <option value="3">Adaptive Box</option>
+          <option value="4">Recoil Compensator</option>
+          <option value="5">Blend</option>
+        </select>
+      </div>
+      <div class="control">
+        <div class="control-label">
+          <span>Strength</span>
+          <span class="value" id="HipfireStrength-val">3.0</span>
+        </div>
+        <input type="range" id="HipfireStrength" min="0" max="20" step="0.5" />
+      </div>
+      <div class="control">
+        <div class="control-label">
+          <span>Speed</span>
+          <span class="value" id="HipfireSpeed-val">5.0</span>
+        </div>
+        <input type="range" id="HipfireSpeed" min="0" max="20" step="0.5" />
+      </div>
+    
+      <button type="button" class="pt-apply-btn" data-pt-section="HipfireAssist">Apply</button>
+    </section>
+
+    <section class="stick-group">
+      <h2>PadoraV1</h2>
+      <div class="control control--row">
+        <label class="toggle" data-target="PadoraV1Enabled">
+          <img src="/off.png" class="switch-img" id="PadoraV1Enabled-img" alt="PadoraV1 toggle" />
+          <input type="checkbox" id="PadoraV1Enabled" class="toggle-input" />
+          <span>Enabled</span>
+        </label>
+      </div>
+      <div class="control">
+        <div class="control-label"><span>Activation</span></div>
+        <select id="PadoraV1Activation">
+          <option value="0">Always</option>
+          <option value="1">ADS</option>
+          <option value="2">ADS+Fire</option>
+        </select>
+      </div>
+      <div class="control">
+        <div class="control-label">
+          <span>Aim Assist Multiplier</span>
+          <span class="value" id="AimAssistMultiplier-val">1.8</span>
+        </div>
+        <input type="range" id="AimAssistMultiplier" min="0.5" max="3.0" step="0.1" />
+      </div>
+      <div class="control">
+        <div class="control-label">
+          <span>Aim Assist Smoothness</span>
+          <span class="value" id="AimAssistSmoothness-val">0.88</span>
+        </div>
+        <input type="range" id="AimAssistSmoothness" min="0.5" max="1.0" step="0.01" />
+      </div>
+      <div class="control">
+        <div class="control-label">
+          <span>Sticky Aim Strength</span>
+          <span class="value" id="StickyAimStrength-val">1.2</span>
+        </div>
+        <input type="range" id="StickyAimStrength" min="0.1" max="3.0" step="0.1" />
+      </div>
+    
+      <button type="button" class="pt-apply-btn" data-pt-section="PadoraV1">Apply</button>
+    </section>
+
+    <section class="stick-group">
+      <h2>X/Y Axis Dropper</h2>
+      <div class="control control--row">
+        <label class="toggle" data-target="RecoilEnabled">
+          <img src="/off.png" class="switch-img" id="RecoilEnabled-img" alt="X/Y Axis Dropper toggle" />
+          <input type="checkbox" id="RecoilEnabled" class="toggle-input" />
+          <span>Enabled</span>
+        </label>
+      </div>
+      <div class="control">
+        <div class="control-label"><span>Activation</span></div>
+        <select id="RecoilActivation">
+          <option value="0">ADS</option>
+          <option value="1">ADS+Fire</option>
+        </select>
+      </div>
+      <div class="control">
+        <div class="control-label">
+          <span>Vertical Tune</span>
+          <span class="value" id="VerticalRecoil-val">18</span>
+        </div>
+        <input type="range" id="VerticalRecoil" min="-50" max="100" step="1" />
+      </div>
+      <div class="control">
+        <div class="control-label">
+          <span>Horizontal Tune</span>
+          <span class="value" id="HorizontalRecoil-val">0</span>
+        </div>
+        <input type="range" id="HorizontalRecoil" min="-50" max="50" step="1" />
+      </div>
+    
+      <button type="button" class="pt-apply-btn" data-pt-section="XYAxisDropper">Apply</button>
+    </section>
+
+    <section class="stick-group">
+      <h2>Slide Cancel</h2>
+      <div class="control control--row">
+        <label class="toggle" data-target="SlideCancelEnabled">
+          <img src="/off.png" class="switch-img" id="SlideCancelEnabled-img" alt="Slide Cancel toggle" />
+          <input type="checkbox" id="SlideCancelEnabled" class="toggle-input" />
+          <span>Enabled</span>
+        </label>
+      </div>
+      <div class="control">
+        <div class="control-label"><span>Button</span></div>
+        <select id="SlideCancelButton">
+          <option value="0">Circle (B)</option>
+          <option value="1">R3</option>
+        </select>
+      </div>
+      <div class="control">
+        <div class="control-label">
+          <span>Delay</span>
+          <span class="value" id="SlideCancelDelay-val">0.28</span>
+        </div>
+        <input type="range" id="SlideCancelDelay" min="0.1" max="0.8" step="0.01" />
+      </div>
+    
+      <button type="button" class="pt-apply-btn" data-pt-section="SlideCancel">Apply</button>
+    </section>
+
+    <section class="stick-group">
+      <h2>Auto Sprint</h2>
+      <div class="control control--row">
+        <label class="toggle" data-target="AutoSprintEnabled">
+          <img src="/off.png" class="switch-img" id="AutoSprintEnabled-img" alt="Auto Sprint toggle" />
+          <input type="checkbox" id="AutoSprintEnabled" class="toggle-input" />
+          <span>Enabled</span>
+        </label>
+      </div>
+      <div class="control">
+        <div class="control-label">
+          <span>Delay</span>
+          <span class="value" id="SprintDelay-val">200</span>
+        </div>
+        <input type="range" id="SprintDelay" min="50" max="500" step="10" />
+      </div>
+      <div class="control">
+        <div class="control-label"><span>Direction</span></div>
+        <select id="SprintDirection">
+          <option value="0">Forward Only</option>
+          <option value="1">Backward Only</option>
+          <option value="2">Both Directions</option>
+        </select>
+      </div>
+    
+      <button type="button" class="pt-apply-btn" data-pt-section="AutoSprint">Apply</button>
+    </section>
+
+    <section class="stick-group">
+      <h2>Accelerated Firing</h2>
+      <div class="control control--row">
+        <label class="toggle" data-target="RapidFireEnabled">
+          <img src="/off.png" class="switch-img" id="RapidFireEnabled-img" alt="Accelerated Firing toggle" />
+          <input type="checkbox" id="RapidFireEnabled" class="toggle-input" />
+          <span>Enabled</span>
+        </label>
+      </div>
+      <div class="control">
+        <div class="control-label"><span>Activation</span></div>
+        <select id="RapidFireActivation">
+          <option value="0">ADS</option>
+          <option value="1">ADS+Fire</option>
+        </select>
+      </div>
+      <div class="control">
+        <div class="control-label">
+          <span>Delay</span>
+          <span class="value" id="RapidFireDelay-val">45</span>
+        </div>
+        <input type="range" id="RapidFireDelay" min="30" max="150" step="5" />
+      </div>
+    
+      <button type="button" class="pt-apply-btn" data-pt-section="AcceleratedFiring">Apply</button>
+    </section>
+
+    <section class="stick-group">
+      <h2>Bunny Hop</h2>
+      <div class="control control--row">
+        <label class="toggle" data-target="BunnyHopEnabled">
+          <img src="/off.png" class="switch-img" id="BunnyHopEnabled-img" alt="Bunny Hop toggle" />
+          <input type="checkbox" id="BunnyHopEnabled" class="toggle-input" />
+          <span>Enabled</span>
+        </label>
+      </div>
+      <div class="control">
+        <div class="control-label"><span>Activation</span></div>
+        <select id="BunnyHopActivation">
+          <option value="0">Hold Cross</option>
+          <option value="1">ADS</option>
+          <option value="2">ADS+Fire</option>
+        </select>
+      </div>
+      <div class="control">
+        <div class="control-label">
+          <span>Delay</span>
+          <span class="value" id="BunnyHopDelay-val">80</span>
+        </div>
+        <input type="range" id="BunnyHopDelay" min="50" max="250" step="10" />
+      </div>
+    
+      <button type="button" class="pt-apply-btn" data-pt-section="BunnyHop">Apply</button>
+    </section>
+
+    <section class="stick-group">
+      <h2>Hold Breath</h2>
+      <div class="control control--row">
+        <label class="toggle" data-target="BreathEnabled">
+          <img src="/off.png" class="switch-img" id="BreathEnabled-img" alt="Hold Breath toggle" />
+          <input type="checkbox" id="BreathEnabled" class="toggle-input" />
+          <span>Enabled</span>
+        </label>
+      </div>
+      <div class="control">
+        <div class="control-label">
+          <span>Delay</span>
+          <span class="value" id="BreathDelay-val">150</span>
+        </div>
+        <input type="range" id="BreathDelay" min="50" max="600" step="10" />
+      </div>
+      <div class="control">
+        <div class="control-label">
+          <span>Duration</span>
+          <span class="value" id="BreathDuration-val">1000</span>
+        </div>
+        <input type="range" id="BreathDuration" min="300" max="3000" step="50" />
+      </div>
+    
+      <button type="button" class="pt-apply-btn" data-pt-section="HoldBreath">Apply</button>
+    </section>
+
+    <section class="stick-group">
+      <h2>YY Macro</h2>
+      <div class="control control--row">
+        <label class="toggle" data-target="YYEnabled">
+          <img src="/off.png" class="switch-img" id="YYEnabled-img" alt="YY Macro toggle" />
+          <input type="checkbox" id="YYEnabled" class="toggle-input" />
+          <span>Enabled</span>
+        </label>
+      </div>
+      <div class="control">
+        <div class="control-label"><span>Button</span></div>
+        <select id="YYButton">
+          <option value="0">Y</option>
+          <option value="1">L3</option>
+          <option value="2">R3</option>
+        </select>
+      </div>
+      <div class="control">
+        <div class="control-label">
+          <span>Delay (ms)</span>
+          <span class="value" id="YYDelayMs-val">55</span>
+        </div>
+        <input type="range" id="YYDelayMs" min="10" max="250" step="1" />
+      </div>
+    
+      <button type="button" class="pt-apply-btn" data-pt-section="YYMacro">Apply</button>
+    </section>
+
+    </div>
+  </main>
+
+  <p class="note">Precision Tuner is mobile-only now — changes save automatically.</p>
+
+  <script src="/remote.js"></script>
+</body>
+</html>

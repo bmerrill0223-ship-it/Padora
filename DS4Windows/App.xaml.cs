@@ -1,4 +1,4 @@
-﻿/*
+/*
 DS4Windows
 Copyright (C) 2023  Travis Nickles
 
@@ -29,6 +29,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using WPFLocalizeExtension.Engine;
@@ -152,27 +153,21 @@ namespace DS4WinWPF
             DS4Windows.Global.FindConfigLocation();
             bool firstRun = DS4Windows.Global.firstRun;
 
-            // Could not find unique profile location; does not exist or multiple places.
-            // Advise user to specify where DS4Windows should save its configuation files
-            // and profiles
+            // No prompt, no choice - FindConfigLocation already pointed
+            // everything at %appdata%\Padora. On a genuinely fresh install
+            // (firstRun) just seed the default Profiles.xml there directly,
+            // same as picking "Appdata" used to do in the old SaveWhere
+            // dialog, minus the dialog itself.
             if (firstRun)
             {
-                DS4Forms.SaveWhere savewh =
-                    new DS4Forms.SaveWhere(DS4Windows.Global.multisavespots);
-                savewh.ShowDialog();
-                if (!savewh.ChoiceMade)
-                {
-                    runShutdown = false;
-                    Current.Shutdown();
-                    return;
-                }
+                DS4Windows.Global.SaveDefault(System.IO.Path.Combine(DS4Windows.Global.appDataPpath, "Profiles.xml"));
             }
 
             // Exit if base configuration could not be generated
             if (firstRun && !CreateConfDirSkeleton())
             {
                 MessageBox.Show($"Cannot create config folder structure in {DS4Windows.Global.appdatapath}. Exiting",
-                    "DS4Windows", MessageBoxButton.OK, MessageBoxImage.Error);
+                    "P0V Windows", MessageBoxButton.OK, MessageBoxImage.Error);
                 Current.Shutdown(1);
                 return;
             }
@@ -196,6 +191,11 @@ namespace DS4WinWPF
             {
                 logger.Info($@"Profiles.xml not read at location ${DS4Windows.Global.appdatapath}\Profiles.xml. Using default app settings");
             }
+
+            // Have app use selected culture
+            SetUICulture(DS4Windows.Global.UseLang);
+            DS4Windows.AppThemeChoice themeChoice = DS4Windows.Global.UseCurrentTheme;
+            ChangeTheme(DS4Windows.Global.UseCurrentTheme, false);
 
             // Ask user which devices the mapper should attempt to open when detected.
             // Currently only support DS4 by default to avoid extra complications from
@@ -229,17 +229,13 @@ namespace DS4WinWPF
                 DS4Windows.Global.CreateStdActions();
             }
 
-            // Have app use selected culture
-            SetUICulture(DS4Windows.Global.UseLang);
-            DS4Windows.AppThemeChoice themeChoice = DS4Windows.Global.UseCurrentTheme;
-            ChangeTheme(DS4Windows.Global.UseCurrentTheme, false);
-
             DS4Windows.Global.LoadLinkedProfiles();
             DS4Forms.MainWindow window = new DS4Forms.MainWindow(parser);
             MainWindow = window;
             window.IsInitialShow = true;
             window.Show();
             window.IsInitialShow = false;
+            ApplyTitleBarTheme(themeChoice);
 
             // Set up hooks for IPC command calls
             HwndSource source = PresentationSource.FromVisual(window) as HwndSource;
@@ -327,7 +323,7 @@ namespace DS4WinWPF
         {
             if (!DS4Windows.Global.Save()) //if can't write to file
             {
-                if (MessageBox.Show("Cannot write at current location\nCopy Settings to appdata?", "DS4Windows",
+                if (MessageBox.Show("Cannot write at current location\nCopy Settings to appdata?", "P0V Windows",
                     MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
                 {
                     try
@@ -344,13 +340,13 @@ namespace DS4WinWPF
                         }
                     }
                     catch { }
-                    MessageBox.Show("Copy complete, please relaunch DS4Windows and remove settings from Program Directory",
-                        "DS4Windows");
+                    MessageBox.Show("Copy complete, please relaunch P0V Windows and remove settings from Program Directory",
+                        "P0V Windows");
                 }
                 else
                 {
-                    MessageBox.Show("DS4Windows cannot edit settings here, This will now close",
-                        "DS4Windows");
+                    MessageBox.Show("P0V Windows cannot edit settings here, This will now close",
+                        "P0V Windows");
                 }
 
                 DS4Windows.Global.appdatapath = null;
@@ -409,7 +405,7 @@ namespace DS4WinWPF
             else if (parser.Command)
             {
                 IntPtr hWndDS4WindowsForm = IntPtr.Zero;
-                hWndDS4WindowsForm = FindWindow(ReadIPCClassNameMMF(), "DS4Windows");
+                hWndDS4WindowsForm = FindWindow(ReadIPCClassNameMMF(), "P0V Windows");
                 if (hWndDS4WindowsForm != IntPtr.Zero)
                 {
                     bool bDoSendMsg = true;
@@ -698,31 +694,168 @@ namespace DS4WinWPF
         public void ChangeTheme(DS4Windows.AppThemeChoice themeChoice,
             bool fireChanged = true)
         {
-            if (themeChoice == DS4Windows.AppThemeChoice.Default)
+            if (!themeLocs.TryGetValue(themeChoice, out string loc))
             {
-                Application.Current.Resources.MergedDictionaries.Clear();
-
-                // Attempt to switch theme based on currently selected Windows apps theme mode
-                DS4Windows.AppThemeChoice implicitTheme = DS4Windows.Util.SystemAppsUsingDarkTheme() ?
-                    DS4Windows.AppThemeChoice.Dark : DS4Windows.AppThemeChoice.Light;
-                themeLocs.TryGetValue(implicitTheme, out string loc);
-                Application.Current.Resources.MergedDictionaries.Add(new ResourceDictionary() { Source = new Uri(loc, uriKind: UriKind.Relative) });
-
-                if (fireChanged)
-                {
-                    ThemeChanged?.Invoke(this, EventArgs.Empty);
-                }
+                themeLocs.TryGetValue(DS4Windows.AppThemeChoice.Default, out loc);
             }
-            else if (themeLocs.TryGetValue(themeChoice, out string loc))
+            Application.Current.Resources.MergedDictionaries.Clear();
+            Application.Current.Resources.MergedDictionaries.Add(new ResourceDictionary() { Source = new Uri(loc, uriKind: UriKind.Relative) });
+
+            ApplyThemeColor();
+            ApplyTitleBarTheme(themeChoice);
+            RefreshImplicitStyles();
+
+            if (fireChanged)
             {
-                Application.Current.Resources.MergedDictionaries.Clear();
-                Application.Current.Resources.MergedDictionaries.Add(new ResourceDictionary() { Source = new Uri(loc, uriKind: UriKind.Relative) });
-
-                if (fireChanged)
-                {
-                    ThemeChanged?.Invoke(this, EventArgs.Empty);
-                }
+                ThemeChanged?.Invoke(this, EventArgs.Empty);
             }
+        }
+
+        // WPF resolves implicit (TargetType-only) styles once, when an element is
+        // created, and caches that resolution on the element. Swapping
+        // Application.Resources.MergedDictionaries at runtime changes what NEW
+        // elements will pick up, but it does nothing for controls that already
+        // exist (every already-open window). Without this, buttons on windows
+        // created before a theme switch keep using whatever ButtonStyle instance
+        // they resolved originally, so they silently keep the old look even
+        // though the "current" theme dictionary is correct.
+        // Toggling StyleProperty forces each element to drop its cached style and
+        // re-run resource lookup, which now finds the freshly loaded dictionary.
+        private void RefreshImplicitStyles()
+        {
+            foreach (Window window in Application.Current.Windows)
+            {
+                RefreshImplicitStylesOnElement(window);
+            }
+        }
+
+        // Elements with an explicit Style="{StaticResource Key}" resolve that Style
+        // instance once at load time and cache it as their local value. Clearing/
+        // invalidating StyleProperty (used below for implicit styles) doesn't help
+        // these - WPF just re-resolves the local value back to the same cached
+        // Style object, since there's no unresolved StaticResource left in play.
+        // To pick up a freshly swapped-in theme dictionary, these need their
+        // StyleProperty explicitly re-set by key. Keep this list in sync with any
+        // new theme-aware explicit styles added to DarkTheme.xaml/DefaultTheme.xaml.
+        private static readonly string[] themeAwareExplicitStyleKeys = new[]
+        {
+            "TabControlStyle",
+            "MainTabControlStyle",
+        };
+
+        private void RefreshImplicitStylesOnElement(DependencyObject root)
+        {
+            if (root is FrameworkElement fe)
+            {
+                object explicitStyle = fe.ReadLocalValue(FrameworkElement.StyleProperty);
+                bool hadExplicitStyle = explicitStyle != DependencyProperty.UnsetValue;
+
+                if (!hadExplicitStyle)
+                {
+                    // No explicit Style="..." on this element, so it's relying on an
+                    // implicit TargetType style. Clearing then re-reading forces WPF
+                    // to look the style up again against the current resources.
+                    fe.ClearValue(FrameworkElement.StyleProperty);
+                    fe.InvalidateProperty(FrameworkElement.StyleProperty);
+                }
+                // Elements with Style="{DynamicResource ...}" need no manual
+                // intervention: WPF re-evaluates DynamicResource bindings automatically
+                // when the ResourceDictionary swaps, so the correct style is already in
+                // place by the time this tree walk runs. The old manual re-fetch block
+                // that lived here iterated themeAwareExplicitStyleKeys in order, found
+                // TabControlStyle first (always), and called SetValue with the
+                // left-aligned base style — clobbering the DynamicResource on the main
+                // tab strip and locking it left-aligned for the rest of the session.
+            }
+
+            int childCount = System.Windows.Media.VisualTreeHelper.GetChildrenCount(root);
+            for (int i = 0; i < childCount; i++)
+            {
+                DependencyObject child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+                RefreshImplicitStylesOnElement(child);
+            }
+        }
+
+        // Overlays the app's accent color on top of whatever theme is currently loaded.
+        // This ensures the #4803FF default accent (or the user's custom pick) shows up
+        // regardless of which theme (Default/Light or Dark) is the active base.
+        public void ApplyThemeColor()
+        {
+            System.Windows.Media.Color accentColor = DS4Windows.Global.ThemeColorMedia;
+            Application.Current.Resources["AccentColor"] =
+                new System.Windows.Media.SolidColorBrush(accentColor);
+
+            // Dark theme uses SecondaryColor for row hover/adjacent highlighting
+            // (see DarkTheme.xaml ListViewItem/ListBoxItem styles). That used to be
+            // a fixed steel blue that clashed with every Theme Color preset except
+            // the default purple. Instead, derive it from whichever accent preset
+            // is active (Default/Red/Pink/Green) so the hover highlight is always
+            // just a lighter tint of the current theme color. Light theme
+            // deliberately keeps SecondaryColor tied to the OS control color, so
+            // it's left untouched here.
+            if (DS4Windows.Global.UseCurrentTheme == DS4Windows.AppThemeChoice.Dark)
+            {
+                Application.Current.Resources["SecondaryColor"] =
+                    new System.Windows.Media.SolidColorBrush(LightenColor(accentColor, 0.45));
+            }
+        }
+
+        // Blends a color toward white by the given amount (0 = unchanged, 1 = white)
+        // to produce a lighter tint of that color, used for the dark-theme hover highlight.
+        private static System.Windows.Media.Color LightenColor(System.Windows.Media.Color color, double amount)
+        {
+            byte Lerp(byte channel) => (byte)(channel + (255 - channel) * amount);
+            return System.Windows.Media.Color.FromRgb(Lerp(color.R), Lerp(color.G), Lerp(color.B));
+        }
+
+        // Swaps the main window/taskbar icon (NOT the tray icon) to match the
+        // selected Theme Color preset: Default keeps the built-in app icon,
+        // Red/Pink/Green switch to the matching pre-made .ico. This is
+        // separate from, and does not affect, the tray icon - which only
+        // ever reflects controller connection status.
+        public void ApplyThemeAppIcon()
+        {
+            if (MainWindow == null)
+            {
+                return;
+            }
+
+            try
+            {
+                string path = DS4Windows.Global.CurrentThemeAppIconPath;
+                MainWindow.Icon = new System.Windows.Media.Imaging.BitmapImage(
+                    new Uri($"pack://application:,,,{path}", UriKind.Absolute));
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[ApplyThemeAppIcon] Failed: {ex}");
+            }
+        }
+
+        // Colors the native Windows title bar (caption/min/max/close) so it always
+        // matches the app's current theme: same background as the app body, and
+        // matching text color (white on dark, black on light), instead of a
+        // hardcoded color that could drift out of sync with the theme.
+        public void ApplyTitleBarTheme(DS4Windows.AppThemeChoice themeChoice)
+        {
+            if (MainWindow == null)
+            {
+                return;
+            }
+
+            System.Windows.Media.Color captionColor = System.Windows.Media.Colors.White;
+            System.Windows.Media.Color textColor = System.Windows.Media.Colors.Black;
+            if (Current.Resources["BackgroundColor"] is System.Windows.Media.SolidColorBrush bgBrush)
+            {
+                captionColor = bgBrush.Color;
+            }
+            if (Current.Resources["ForegroundColor"] is System.Windows.Media.SolidColorBrush fgBrush)
+            {
+                textColor = fgBrush.Color;
+            }
+
+            bool useDarkMode = themeChoice == DS4Windows.AppThemeChoice.Dark;
+            DS4WinWPF.DS4Forms.TitleBarHelper.ApplyDarkTitleBar(MainWindow, captionColor, textColor, useDarkMode);
         }
 
         private void Application_Exit(object sender, ExitEventArgs e)

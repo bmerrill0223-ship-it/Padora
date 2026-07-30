@@ -6,10 +6,11 @@
         xmlns:lex="http://wpflocalizeextension.codeplex.com"
         xmlns:local="clr-namespace:DS4WinWPF.DS4Forms"
         lex:LocalizeDictionary.DesignCulture=""
-        lex:ResxLocalizationProvider.DefaultAssembly="DS4Windows"
+        lex:ResxLocalizationProvider.DefaultAssembly="Padora"
         lex:ResxLocalizationProvider.DefaultDictionary="Strings"
         mc:Ignorable="d"
         Title="{lex:Loc RecordBoxWin.WinTitle}" Height="450" Width="800"
+        ResizeMode="NoResize" WindowStartupLocation="CenterOwner"
         Style="{DynamicResource WindowStyle}">
     <DockPanel x:Name="mainPanel">
 

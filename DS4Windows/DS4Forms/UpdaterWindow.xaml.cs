@@ -1,4 +1,4 @@
-﻿/*
+/*
 DS4Windows
 Copyright (C) 2023  Travis Nickles
 
@@ -29,6 +29,12 @@ namespace DS4WinWPF.DS4Forms
     /// </summary>
     public partial class UpdaterWindow : Window
     {
+
+        protected override void OnSourceInitialized(System.EventArgs e)
+        {
+            base.OnSourceInitialized(e);
+            TitleBarHelper.ApplyCurrentAppTheme(this);
+        }
         private MessageBoxResult result = MessageBoxResult.No;
         public MessageBoxResult Result { get => result; }
 

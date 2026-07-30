@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -20,6 +20,12 @@ namespace DS4WinWPF.DS4Forms
     /// </summary>
     public partial class PresetOptionWindow : Window
     {
+
+        protected override void OnSourceInitialized(System.EventArgs e)
+        {
+            base.OnSourceInitialized(e);
+            TitleBarHelper.ApplyCurrentAppTheme(this);
+        }
         private MessageBoxResult result = MessageBoxResult.Cancel;
         public MessageBoxResult Result { get => result; }
 

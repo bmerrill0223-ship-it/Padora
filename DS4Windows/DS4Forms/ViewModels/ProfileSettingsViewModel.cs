@@ -18,6 +18,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.IO;
 using System.Windows;
@@ -34,8 +35,21 @@ using DS4Windows.InputDevices;
 
 namespace DS4WinWPF.DS4Forms.ViewModels
 {
-    public class ProfileSettingsViewModel
+    public class ProfileSettingsViewModel : INotifyPropertyChanged
     {
+        // Standard WPF change notification. Needed so that values set from
+        // outside normal UI interaction - e.g. the mobile remote control
+        // page setting vm.LSMaxZone = ... over the WebSocket thread - cause
+        // any bound Axis Config sliders/TextBoxes to actually refresh. Before
+        // this, only LSDeadZone/RSDeadZone had any change notification at all
+        // (via their own bespoke *Changed events, which only ever fed the
+        // Controller Readings diagram, not the Axis Config controls), so every
+        // other remote-settable field silently updated the underlying value
+        // with no visible effect on the PC-side UI.
+        public event PropertyChangedEventHandler PropertyChanged;
+        protected void OnPropertyChanged(string propertyName) =>
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+
         private List<string> gyroTriggerItems = new List<string>()
         {
             "Cross", "Circle", "Square", "Triangle",
@@ -89,6 +103,7 @@ namespace DS4WinWPF.DS4Forms.ViewModels
 
                 Global.LightbarSettingsInfo[device].Mode = temp;
                 LightbarModeIndexChanged?.Invoke(this, EventArgs.Empty);
+                OnPropertyChanged(nameof(LightbarModeIndex));
             }
         }
         public event EventHandler LightbarModeIndexChanged;
@@ -940,6 +955,7 @@ namespace DS4WinWPF.DS4Forms.ViewModels
                 GyroOutModeIndexChanging?.Invoke(this, current, temp);
                 Global.GyroOutputMode[device] = temp;
                 GyroOutModeIndexChanged?.Invoke(this, EventArgs.Empty);
+                OnPropertyChanged(nameof(GyroOutModeIndex));
             }
         }
         //public event EventHandler GyroOutModeIndexChanging;
@@ -961,6 +977,7 @@ namespace DS4WinWPF.DS4Forms.ViewModels
 
                 Global.SASteeringWheelEmulationAxis[device] = (SASteeringWheelEmulationAxisType)value;
                 SASteeringWheelEmulationAxisIndexChanged?.Invoke(this, EventArgs.Empty);
+                OnPropertyChanged(nameof(SASteeringWheelEmulationAxisIndex));
             }
         }
         public event EventHandler SASteeringWheelEmulationAxisIndexChanged;
@@ -1050,6 +1067,7 @@ namespace DS4WinWPF.DS4Forms.ViewModels
                 if (temp == value) return;
                 Global.LSModInfo[device].deadZone = (int)Math.Round(value * 127d);
                 LSDeadZoneChanged?.Invoke(this, EventArgs.Empty);
+                OnPropertyChanged(nameof(LSDeadZone));
             }
         }
         public event EventHandler LSDeadZoneChanged;
@@ -1063,6 +1081,7 @@ namespace DS4WinWPF.DS4Forms.ViewModels
                 if (temp == value) return;
                 Global.RSModInfo[device].deadZone = (int)Math.Round(value * 127d);
                 RSDeadZoneChanged?.Invoke(this, EventArgs.Empty);
+                OnPropertyChanged(nameof(RSDeadZone));
             }
         }
         public event EventHandler RSDeadZoneChanged;
@@ -1070,61 +1089,61 @@ namespace DS4WinWPF.DS4Forms.ViewModels
         public double LSMaxZone
         {
             get => Global.LSModInfo[device].maxZone / 100.0;
-            set => Global.LSModInfo[device].maxZone = (int)(value * 100.0);
+            set { Global.LSModInfo[device].maxZone = (int)(value * 100.0); OnPropertyChanged(nameof(LSMaxZone)); }
         }
 
         public double RSMaxZone
         {
             get => Global.RSModInfo[device].maxZone / 100.0;
-            set => Global.RSModInfo[device].maxZone = (int)(value * 100.0);
+            set { Global.RSModInfo[device].maxZone = (int)(value * 100.0); OnPropertyChanged(nameof(RSMaxZone)); }
         }
 
         public double LSAntiDeadZone
         {
             get => Global.LSModInfo[device].antiDeadZone / 100.0;
-            set => Global.LSModInfo[device].antiDeadZone = (int)(value * 100.0);
+            set { Global.LSModInfo[device].antiDeadZone = (int)(value * 100.0); OnPropertyChanged(nameof(LSAntiDeadZone)); }
         }
 
         public double RSAntiDeadZone
         {
             get => Global.RSModInfo[device].antiDeadZone / 100.0;
-            set => Global.RSModInfo[device].antiDeadZone = (int)(value * 100.0);
+            set { Global.RSModInfo[device].antiDeadZone = (int)(value * 100.0); OnPropertyChanged(nameof(RSAntiDeadZone)); }
         }
 
         public double LSVerticalScale
         {
             get => Global.LSModInfo[device].verticalScale / 100.0;
-            set => Global.LSModInfo[device].verticalScale = value * 100.0;
+            set { Global.LSModInfo[device].verticalScale = value * 100.0; OnPropertyChanged(nameof(LSVerticalScale)); }
         }
 
         public double LSMaxOutput
         {
             get => Global.LSModInfo[device].maxOutput / 100.0;
-            set => Global.LSModInfo[device].maxOutput = value * 100.0;
+            set { Global.LSModInfo[device].maxOutput = value * 100.0; OnPropertyChanged(nameof(LSMaxOutput)); }
         }
 
         public bool LSMaxOutputForce
         {
             get => Global.LSModInfo[device].maxOutputForce;
-            set => Global.LSModInfo[device].maxOutputForce = value;
+            set { Global.LSModInfo[device].maxOutputForce = value; OnPropertyChanged(nameof(LSMaxOutputForce)); }
         }
 
         public double RSVerticalScale
         {
             get => Global.RSModInfo[device].verticalScale / 100.0;
-            set => Global.RSModInfo[device].verticalScale = value * 100.0;
+            set { Global.RSModInfo[device].verticalScale = value * 100.0; OnPropertyChanged(nameof(RSVerticalScale)); }
         }
 
         public double RSMaxOutput
         {
             get => Global.RSModInfo[device].maxOutput / 100.0;
-            set => Global.RSModInfo[device].maxOutput = value * 100.0;
+            set { Global.RSModInfo[device].maxOutput = value * 100.0; OnPropertyChanged(nameof(RSMaxOutput)); }
         }
 
         public bool RSMaxOutputForce
         {
             get => Global.RSModInfo[device].maxOutputForce;
-            set => Global.RSModInfo[device].maxOutputForce = value;
+            set { Global.RSModInfo[device].maxOutputForce = value; OnPropertyChanged(nameof(RSMaxOutputForce)); }
         }
 
         public int LSDeadTypeIndex
@@ -1198,13 +1217,13 @@ namespace DS4WinWPF.DS4Forms.ViewModels
         public double LSSens
         {
             get => Global.LSSens[device];
-            set => Global.LSSens[device] = value;
+            set { Global.LSSens[device] = value; OnPropertyChanged(nameof(LSSens)); }
         }
 
         public double RSSens
         {
             get => Global.RSSens[device];
-            set => Global.RSSens[device] = value;
+            set { Global.RSSens[device] = value; OnPropertyChanged(nameof(RSSens)); }
         }
 
         public bool LSSquareStick
@@ -1238,6 +1257,7 @@ namespace DS4WinWPF.DS4Forms.ViewModels
             {
                 Global.setLsOutCurveMode(device, value);
                 LSCustomCurveSelectedChanged?.Invoke(this, EventArgs.Empty);
+                OnPropertyChanged(nameof(LSOutputCurveIndex));
             }
         }
 
@@ -1248,6 +1268,7 @@ namespace DS4WinWPF.DS4Forms.ViewModels
             {
                 Global.setRsOutCurveMode(device, value);
                 RSCustomCurveSelectedChanged?.Invoke(this, EventArgs.Empty);
+                OnPropertyChanged(nameof(RSOutputCurveIndex));
             }
         }
 
@@ -1515,6 +1536,7 @@ namespace DS4WinWPF.DS4Forms.ViewModels
                 if (temp == current) return;
                 Global.LSOutputSettings[device].mode = temp;
                 LSOutputIndexChanged?.Invoke(this, EventArgs.Empty);
+                OnPropertyChanged(nameof(LSOutputIndex));
             }
         }
         public event EventHandler LSOutputIndexChanged;
@@ -1594,6 +1616,7 @@ namespace DS4WinWPF.DS4Forms.ViewModels
                 if (temp == current) return;
                 Global.RSOutputSettings[device].mode = temp;
                 RSOutputIndexChanged?.Invoke(this, EventArgs.Empty);
+                OnPropertyChanged(nameof(RSOutputIndex));
             }
         }
         public event EventHandler RSOutputIndexChanged;
@@ -1991,6 +2014,7 @@ namespace DS4WinWPF.DS4Forms.ViewModels
                 TouchpadOutputIndexChanging?.Invoke(this, current, temp);
                 Global.TouchOutMode[device] = temp;
                 TouchpadOutputIndexChanged?.Invoke(this, EventArgs.Empty);
+                OnPropertyChanged(nameof(TouchpadOutputIndex));
             }
         }
         //public event EventHandler TouchpadOutputIndexChanging;
@@ -2476,6 +2500,7 @@ namespace DS4WinWPF.DS4Forms.ViewModels
 
                 gyroMouseSmoothMethodIndex = value;
                 GyroMouseSmoothMethodIndexChanged?.Invoke(this, EventArgs.Empty);
+                OnPropertyChanged(nameof(GyroMouseSmoothMethodIndex));
             }
         }
         public event EventHandler GyroMouseSmoothMethodIndexChanged;
@@ -2569,6 +2594,7 @@ namespace DS4WinWPF.DS4Forms.ViewModels
 
                 gyroMouseStickSmoothMethodIndex = value;
                 GyroMouseStickSmoothMethodIndexChanged?.Invoke(this, EventArgs.Empty);
+                OnPropertyChanged(nameof(GyroMouseStickSmoothMethodIndex));
             }
         }
         public event EventHandler GyroMouseStickSmoothMethodIndexChanged;

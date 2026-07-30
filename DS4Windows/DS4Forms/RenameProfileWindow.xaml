@@ -6,10 +6,11 @@
         xmlns:local="clr-namespace:DS4WinWPF.DS4Forms"
         xmlns:lex="http://wpflocalizeextension.codeplex.com"
         lex:LocalizeDictionary.DesignCulture=""
-        lex:ResxLocalizationProvider.DefaultAssembly="DS4Windows"
+        lex:ResxLocalizationProvider.DefaultAssembly="Padora"
         lex:ResxLocalizationProvider.DefaultDictionary="Strings"
         mc:Ignorable="d"
         Title="{lex:Loc RenameProfileWin.WinTitle}" Height="200" Width="600"
+        ResizeMode="NoResize" WindowStartupLocation="CenterOwner"
         Style="{DynamicResource WindowStyle}" Closed="Window_Closed">
     <DockPanel x:Name="mainDockPanel" Margin="8">
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Height="30">

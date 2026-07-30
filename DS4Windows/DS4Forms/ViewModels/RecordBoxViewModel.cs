@@ -97,6 +97,22 @@ namespace DS4WinWPF.DS4Forms.ViewModels
 
         private Dictionary<int, bool> ds4InputMap = new Dictionary<int, bool>();
 
+        /// <summary>
+        /// Tracks whether the stick-movement-blocked warning has already been
+        /// raised for the current, still-ongoing stick movement. Reset once
+        /// both sticks return to neutral so the warning can fire again on the
+        /// next movement, without spamming a popup every poll tick.
+        /// </summary>
+        private bool stickMovementWarningActive;
+
+        /// <summary>
+        /// Raised when the user moves an analog stick while recording a macro.
+        /// Stick-axis movement is intentionally never recorded into macros
+        /// (see ProcessDS4Tick), so the UI should surface an explanation to
+        /// the user instead of silently ignoring the input.
+        /// </summary>
+        public event EventHandler StickMovementBlocked;
+
         private bool useScanCode;
 
         private bool repeatable;
@@ -388,7 +404,37 @@ namespace DS4WinWPF.DS4Forms.ViewModels
                 DS4Device dev = Program.rootHub.DS4Controllers[0];
                 DS4State cState = dev.getCurrentStateRef();
                 DS4Windows.Mouse tp = Program.rootHub.touchPad[0];
-                for (DS4Controls dc = DS4Controls.LXNeg; dc < DS4Controls.Mute; dc++)
+
+                // Left/right analog stick movement is intentionally never captured into a
+                // macro (this is what prevents things like recoil-pattern or aim-boosting
+                // macros). Instead of silently dropping that input, let the UI know why.
+                bool stickActive = false;
+                for (DS4Controls stickDc = DS4Controls.LXNeg; stickDc <= DS4Controls.RYPos; stickDc++)
+                {
+                    if (Mapping.GetBoolMappingExternal(0, stickDc, cState, null, tp))
+                    {
+                        stickActive = true;
+                        break;
+                    }
+                }
+
+                if (stickActive)
+                {
+                    if (!stickMovementWarningActive)
+                    {
+                        stickMovementWarningActive = true;
+                        StickMovementBlocked?.Invoke(this, EventArgs.Empty);
+                    }
+                }
+                else
+                {
+                    stickMovementWarningActive = false;
+                }
+
+                // Recording intentionally starts at L1, skipping the LXNeg..RYPos stick-axis
+                // pseudo-buttons, so left/right analog stick movement can never be captured
+                // into a macro (this is what prevented, e.g., recoil-pattern macros).
+                for (DS4Controls dc = DS4Controls.L1; dc < DS4Controls.Mute; dc++)
                 {
                     int macroValue = Global.macroDS4Values[dc];
                     ds4InputMap.TryGetValue((int)dc, out bool isdown);
